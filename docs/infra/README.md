@@ -1,6 +1,6 @@
 # Infraestructura común · decisiones de diseño
 
-> **Pareja dueña:** P1 compose global y CI/CD · P2 pricing · P3 RabbitMQ · P4 monitorización · **Integrantes:** _por completar_
+> **Pareja dueña:** P1 compose global y CI/CD · P2 pricing · P3 RabbitMQ · P4 monitorización
 >
 > Esta carpeta la mantiene solo la pareja dueña. Lo que se decida aquí **prevalece** sobre la propuesta inicial de [CLAUDE.md](../../CLAUDE.md#8-estructura-del-monorepo).
 

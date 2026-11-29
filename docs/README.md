@@ -10,4 +10,12 @@
 | [partidos/](partidos/) · [ranking/](ranking/) | P4 |
 | [frontend/](frontend/) · [infra/](infra/) | compartidas (ver cada README) |
 
+## Entregas comunes
+
+| Entrega | Contenido |
+|---|---|
+| [entregas/01-diseno/](entregas/01-diseno/) | Pricing, customer agreement, comunicación entre microservicios y reparto (definitivo) |
+
+## Carpetas por servicio
+
 Cada `README.md` sigue el mismo esquema: propuesta inicial → decisiones tomadas → desarrollo final → cambios en contratos compartidos. El documento de entrega obligatorio de cada pareja es `ENTREGA.md` en la carpeta de su servicio principal.

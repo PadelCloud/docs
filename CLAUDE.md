@@ -4,6 +4,8 @@
 
 > ⚠️ **Esto es una primera propuesta de proyecto, no el diseño cerrado.** Cada pareja decide la definición concreta de su microservicio y la documenta en `docs/<servicio>/` (propuesta, decisiones tomadas y desarrollo final). **Para un servicio concreto, lo que diga su carpeta `docs/<servicio>/` prevalece sobre este documento.** Lo que afecte a otras parejas (contratos de API y eventos de las secciones 5 y 6, pricing, estructura común) se acuerda entre todos y se actualiza aquí.
 
+> ✅ **Definitivo:** el pricing, el customer agreement, la comunicación entre microservicios (formatos de respuesta y errores, autenticación, llamadas, eventos) y el reparto están cerrados en [`docs/entregas/01-diseno/`](docs/entregas/01-diseno/). **En esos temas, ese documento manda sobre este.**
+
 ---
 
 ## 1. Qué es
@@ -30,7 +32,14 @@
 | P3 | **Reservas** | `/api/v1/reservas` | OpenWeather | Broker de mensajes (RabbitMQ) |
 | P4 | **Partidos/Torneos** + **Ranking** (serverless) | `/api/v1/partidos`, `/api/v1/torneos`, `/api/v1/ranking` | AWS Lambda | Prometheus/Grafana |
 
-Integrantes de cada pareja: _por completar_.
+Integrantes:
+
+| Pareja | Integrantes (GitHub) |
+|---|---|
+| P1 | Jesús Pons Moris (`Jesus-Pons`) · Esteban López Pérez (`estlopper`) |
+| P2 | Ángel Manuel Ferrer Álvarez (`angelmanuelferrer`) · Miguel Regidor García (`mregidorgarcia`) |
+| P3 | Alberto Valenzuela Muñoz (`AlbertoValenzuelaMunoz1`) · Juan Rodríguez Salvador (`jRodSal`) |
+| P4 | Jesús Villalba (`jesvii`) · Juan Ramírez (`Juanramire`) |
 
 **Trabajo común**:
 
@@ -105,7 +114,7 @@ Reglas de arquitectura:
 
 ## 5. Microservicios
 
-Códigos de estado comunes: `400` validación · `401` sin token o token inválido · `403` sin permiso o fuera del plan del club · `404` no existe · `409` conflicto.
+Códigos de estado comunes: `400` validación · `401` sin token o token inválido · `403` sin permiso o fuera del plan del club · `404` no existe · `409` conflicto · `429` throttling · `503` dependencia caída. Catálogo completo de códigos `error` en [comunicacion.md §4](docs/entregas/01-diseno/comunicacion.md#4-errores).
 
 Las **avanzadas** usan las letras de la lista del enunciado: (a) frontend con rutas · (b) materialized view · (c) caché · (d) API externa / S3 · (e) rate limit · (f) JWT · (g) circuit breaker / bulkhead · (h) serverless · (i) throttling / feature toggles para rendimiento · (j) métricas con panel. Las de cada servicio son **propuestas para llegar a 6 con margen**; cada pareja decide cuáles integra finalmente y lo deja en `docs/<servicio>/`.
 
@@ -210,7 +219,7 @@ Partidos abiertos por nivel, resultados, torneos y ranking ELO.
 
 ## 6. Comunicación entre servicios
 
-> Propuesta de contrato común. Cualquier cambio se acuerda con las parejas afectadas y se actualiza aquí (sección 16).
+> Resumen. El contrato **definitivo y detallado** (ejemplos de peticiones y respuestas, catálogo de errores, colas y enlaces, payloads de cada evento) está en [`docs/entregas/01-diseno/comunicacion.md`](docs/entregas/01-diseno/comunicacion.md). Cualquier cambio se acuerda con las parejas afectadas.
 
 Dos mecanismos:
 
@@ -263,7 +272,7 @@ Exchange `padelcloud.events` (tipo `topic`). La routing key es el `type` del eve
 | `reserva.creada` | Reservas | (opcional) Partidos | `reservaId, pistaId, clubId, jugadores, inicio, fin` |
 | `reserva.cancelada` | Reservas | Partidos → partido `aplazado` · Jugadores → email | `reservaId, pistaId, clubId, jugadores, inicio, motivo` |
 | `partido.jugado` | Partidos | (registro) | `partidoId, clubId, jugadores, resultado` |
-| `elo.actualizado` | Partidos | Jugadores → ELO del perfil | `[{ jugadorId, elo }]` |
+| `elo.actualizado` | Partidos | Jugadores → ELO del perfil | `partidoId, elos: [{ jugadorId, elo }]` |
 
 - `motivo` de `reserva.cancelada`: `lluvia | usuario | eliminada | pista_eliminada`.
 - Al **borrar un club**, Clubes publica `pista.eliminada` por cada pista y después `club.eliminado`, así la cascada llega a Reservas.
@@ -338,11 +347,11 @@ Reglas de mensajería:
 
 ## 7. Pricing (SPACE)
 
-**Los clientes de pago son los clubes.** Los jugadores usan la app gratis; lo que pueden hacer en un club depende del plan de ese club. En SPACE, cada contrato corresponde a un club (`clubId`). Precios y cifras son orientativos (propuesta).
+**Los clientes de pago son los clubes.** Los jugadores usan la app gratis; lo que pueden hacer en un club depende del plan de ese club. En SPACE, cada contrato corresponde a un club (`clubId`). **Definitivo**; los nombres exactos en SPACE, los cambios de plan y el customer agreement están en [`docs/entregas/01-diseno/`](docs/entregas/01-diseno/pricing.md).
 
 | | Básico | Pro | Premium | Lo aplica |
 |---|---|---|---|---|
-| Precio orientativo | 0 €/mes | 29 €/mes | 59 €/mes | — |
+| Precio | 0 €/mes | 29 €/mes | 59 €/mes | — |
 | Pistas publicadas | 2 | 8 | Ilimitadas | P2 |
 | Fotos del club | 3 | 10 | 30 | P2 |
 | Destacado en «clubes cerca» | No | No | Sí | P2 |
@@ -352,10 +361,10 @@ Reglas de mensajería:
 | Torneos al mes | No | 2 | Ilimitados | P4 |
 | Partidos abiertos con matchmaking por nivel | No | Sí | Sí | P4 |
 | Ranking propio del club | No | No | Sí | P4 (Lambda) |
-| Peticiones a la API (extrafuncional) | Bajo | Medio | Alto | P1 (gateway) |
+| Peticiones a la API por minuto (extrafuncional) | 60 | 300 | 1.000 | P1 (gateway) |
 | Soporte (extrafuncional) | Email | 48 h | 24 h | — |
 
-**Add-ons**: «Pack +2 pistas» (Básico y Pro) y «Pack +500 reservas al mes».
+**Add-ons**: «Pack +2 pistas» (9 €/mes) y «Pack +500 reservas al mes» (15 €/mes), para Básico y Pro.
 
 ### Quién hace cada parte
 
@@ -379,6 +388,8 @@ Un único repositorio. Cada carpeta tiene dueño (pareja) y se protege con `.git
 ```
 docs/
   README.md           # cómo se documentan las decisiones
+  entregas/
+    01-diseno/        # definitivo: pricing, customer agreement, comunicación y reparto
   <servicio>/         # jugadores, clubes, reservas, partidos, ranking, gateway, frontend, infra
     README.md         # propuesta → decisiones → desarrollo final (lo decide la pareja dueña)
     ENTREGA.md        # documento obligatorio de la pareja (P4: en docs/partidos/)
@@ -446,7 +457,8 @@ Scripts estándar en todos los `package.json`: `npm run dev` (nodemon), `npm sta
 
 - **Nombres**: dominio en español (`jugadores`, `reservas`, `pista`); el resto del código en inglés.
 - **REST estricto**: `POST` → 201 + cabecera `Location` · `PUT` reemplaza el recurso → 200 · `DELETE` → 204 · `GET` nunca modifica nada. Una semántica REST incorrecta limita la nota a un 4.
-- **Errores** en JSON: `{ "error": "CODIGO", "message": "texto legible" }`.
+- **Errores** en JSON: `{ "error": "CODIGO", "message": "texto legible", "details": [{ "field", "message" }], "requestId": "..." }`, con los códigos del catálogo de [comunicacion.md §4](docs/entregas/01-diseno/comunicacion.md#4-errores).
+- **Trazabilidad**: cabecera `X-Request-Id` registrada en los logs y reenviada en las llamadas a otros servicios.
 - **Fechas** en ISO 8601 UTC. **IDs**: ObjectId de Mongo.
 - **Validación** en el esquema Mongoose y en la entrada del controlador.
 - **Secretos** solo en variables de entorno; nunca en el repositorio. Mantener `.env.example` actualizado.

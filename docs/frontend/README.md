@@ -1,6 +1,6 @@
 # Frontend común · decisiones de diseño
 
-> **Pareja dueña:** parte común entre todos · pantallas de cada servicio, su pareja · **Integrantes:** _por completar_
+> **Pareja dueña:** parte común entre todos · pantallas de cada servicio, su pareja
 >
 > Esta carpeta la mantiene solo la pareja dueña. Lo que se decida aquí **prevalece** sobre la propuesta inicial de [CLAUDE.md](../../CLAUDE.md#8-estructura-del-monorepo).
 
