@@ -292,10 +292,12 @@ POST {RANKING_URL}/elo
 x-api-key: <RANKING_API_KEY>
 X-Request-Id: …
 
-{ "partidoId": "6751…", "clubId": "6751…", "categoria": "3a",
+{ "partidoId": "6751…", "clubId": "6751…",
   "parejas": [
-    [ { "jugadorId": "…a", "elo": 1510, "ciudad": "Sevilla" }, { "jugadorId": "…b", "elo": 1480, "ciudad": "Sevilla" } ],
-    [ { "jugadorId": "…c", "elo": 1525, "ciudad": "Sevilla" }, { "jugadorId": "…d", "elo": 1460, "ciudad": "Sevilla" } ]
+    [ { "jugadorId": "…a", "nombre": "Ana López",  "nivel": 3.5, "elo": 1510, "ciudad": "Sevilla" },
+      { "jugadorId": "…b", "nombre": "Luis Gil",   "nivel": 3.0, "elo": 1480, "ciudad": "Sevilla" } ],
+    [ { "jugadorId": "…c", "nombre": "Marta Ruiz", "nivel": 3.5, "elo": 1525, "ciudad": "Sevilla" },
+      { "jugadorId": "…d", "nombre": "Pablo Sanz", "nivel": 3.0, "elo": 1460, "ciudad": "Dos Hermanas" } ]
   ],
   "ganadora": 0 }
 
@@ -303,9 +305,46 @@ X-Request-Id: …
         { "jugadorId": "…c", "elo": 1509 }, { "jugadorId": "…d", "elo": 1444 } ]
 ```
 
-Es idempotente por `partidoId`: si se repite, devuelve el mismo resultado sin recalcular.
+- Es idempotente por `partidoId`: si se repite, devuelve el mismo resultado sin recalcular.
+- Con cada llamada la Lambda **actualiza sus datos de los cuatro jugadores** (nombre, ciudad, nivel, ELO, partidos y victorias) y sus participaciones en el club. Partidos saca `nombre`, `nivel` y `ciudad` de `JugadorMV`.
 
-### 7.5 Servicios → SPACE
+### 7.5 Ranking (Lambda) · datos y consulta
+
+Es una ruta pública (sin token) que el gateway enruta a la Function URL de la Lambda. Hay **un único ELO por jugador**: el ranking de club no tiene un ELO aparte, filtra a los jugadores que han jugado allí.
+
+| | Ranking general | Ranking del club |
+|---|---|---|
+| Ruta | `GET /api/v1/ranking?ciudad=&categoria=` | `GET /api/v1/ranking?club={clubId}` (admite también `ciudad` y `categoria`) |
+| Quién lo ve | Público y gratis para todos | Público, si el club tiene `rankingClub` (Premium). Si no: `403 FEATURE_NOT_IN_PLAN`. La Lambda lo comprueba en SPACE |
+| Quién aparece | Todos los jugadores con al menos un partido registrado | Jugadores con al menos un partido en ese club |
+| Orden | ELO descendente | ELO descendente; se muestran los partidos y victorias **en el club** |
+
+- **`categoria`** se calcula a partir del `nivel` del jugador. Los tramos (por ejemplo, 1.ª, 2.ª, 3.ª…) los define P4 en `docs/ranking/` y se aplican igual en torneos y ranking.
+- Paginación con `?limit=` y `?offset=` y total en `X-Total-Count` (sección 2).
+
+```http
+GET /api/v1/ranking?ciudad=Sevilla&limit=2
+
+HTTP/1.1 200 OK
+X-Total-Count: 312
+
+[ { "posicion": 1, "jugadorId": "…c", "nombre": "Marta Ruiz", "ciudad": "Sevilla", "categoria": "3a",
+    "elo": 1702, "partidosJugados": 41, "victorias": 30 },
+  { "posicion": 2, "jugadorId": "…a", "nombre": "Ana López", "ciudad": "Sevilla", "categoria": "3a",
+    "elo": 1688, "partidosJugados": 37, "victorias": 25 } ]
+```
+
+En el ranking de club, `partidosJugados` y `victorias` son los de ese club.
+
+**Datos propios de la Lambda** (DynamoDB o Atlas; lo decide P4):
+
+| Tabla | Clave | Campos |
+|---|---|---|
+| `jugadores` | `jugadorId` | `nombre`, `ciudad`, `nivel`, `categoria`, `elo`, `partidosJugados`, `victorias`, `actualizadoEn` |
+| `participaciones` | `clubId` + `jugadorId` | `partidosJugados`, `victorias` |
+| `partidosProcesados` | `partidoId` | Resultado devuelto, para la idempotencia de `POST /elo` |
+
+### 7.6 Servicios → SPACE
 
 El formato exacto de las peticiones lo documenta P2 en `infra/pricing/` según la API de SPACE. Todas las consultas siguen esta forma:
 

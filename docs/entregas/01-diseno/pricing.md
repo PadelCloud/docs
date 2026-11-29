@@ -27,7 +27,7 @@
 | Cancelación automática por lluvia y aviso a los jugadores | No | Sí | Sí | Funcional | P3 Reservas (+ email de P1) |
 | Torneos al mes | No | 2 | Ilimitados | Funcional · límite | P4 Partidos |
 | Partidos abiertos con matchmaking por nivel | No | Sí | Sí | Funcional | P4 Partidos |
-| Ranking propio del club | No | No | Sí | Funcional | P4 Ranking |
+| Ranking propio del club (el ranking general es gratis para todos) | No | No | Sí | Funcional | P4 Ranking |
 | Peticiones a la API por minuto | 60 | 300 | 1.000 | **Extrafuncional** · límite | P1 Gateway |
 | Soporte | Email, sin plazo | 48 h | 24 h | **Extrafuncional** | — |
 | Disponibilidad objetivo mensual | 99 % | 99,5 % | 99,5 % | **Extrafuncional** | — |

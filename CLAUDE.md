@@ -203,7 +203,8 @@ Partidos abiertos por nivel, resultados, torneos y ranking ELO.
 | PUT | `/api/v1/partidos/{id}` | 200 · 400 · 404 (incluye resultado) |
 | DELETE | `/api/v1/partidos/{id}` | 204 · 404 |
 | GET / POST / PUT / DELETE | `/api/v1/torneos[/{id}]` | 200/201/204 · 400 · 403 · 404 |
-| GET | `/api/v1/ranking?ciudad=&categoria=&club=` | 200 (servido por la Lambda; `club=` solo para clubes Premium) |
+| GET | `/api/v1/ranking?ciudad=&categoria=` | 200 · ranking general, público y gratis (servido por la Lambda) |
+| GET | `/api/v1/ranking?club={clubId}` | 200 · 403 si el club no es Premium · ranking del club (servido por la Lambda) |
 
 **Modelos**: `Partido` (`torneoId?`, `reservaId`, `clubId`, `jugadores: id[4]`, `nivelObjetivo`, `estado: abierto | completo | jugado | aplazado`, `resultado: Set[]`) · `Torneo` (`clubId`, `nombre`, `categoria`, `fechaInicio`, `fechaFin`, `inscritos: Pareja[]`, `estado: pendiente | confirmado | rechazado`) · `JugadorMV` (`jugadorId`, `nombre`, `nivel`, `elo`, `ciudad`).
 
@@ -294,12 +295,16 @@ Reglas de mensajería:
 
 ### 6.4 Ranking (Lambda)
 
-- **Persistencia propia**: tabla del ranking en DynamoDB (o colección en Atlas; lo decide P4), con `jugadorId, nombre, ciudad, categoria, clubId, elo, partidosJugados`.
+- **Persistencia propia** (DynamoDB o Atlas; lo decide P4): `jugadores` (`jugadorId, nombre, ciudad, nivel, categoria, elo, partidosJugados, victorias`), `participaciones` (`clubId + jugadorId, partidosJugados, victorias`) y `partidosProcesados` (idempotencia).
 - `POST /elo` (lo llama Partidos):
-  - Entrada: `{ partidoId, clubId, categoria, parejas: [[{ jugadorId, elo, ciudad }, …], […]], ganadora: 0|1 }`.
-  - Calcula los nuevos ELO, actualiza su tabla y devuelve `[{ jugadorId, elo }]`.
+  - Entrada: `{ partidoId, clubId, parejas: [[{ jugadorId, nombre, nivel, elo, ciudad }, …], […]], ganadora: 0|1 }`.
+  - Calcula los nuevos ELO, actualiza jugadores y participaciones y devuelve `[{ jugadorId, elo }]`.
   - Es idempotente por `partidoId`.
-- `GET /ranking?ciudad=&categoria=&club=`: lee su tabla. El gateway enruta `/api/v1/ranking` a la Function URL.
+- **Un único ELO por jugador.** Rutas públicas que el gateway enruta a la Function URL:
+  - `GET /api/v1/ranking?ciudad=&categoria=` → **ranking general**, gratis para todos.
+  - `GET /api/v1/ranking?club=` → **ranking del club**: jugadores con partidos en ese club, con sus partidos y victorias allí. Solo clubes Premium (`rankingClub`); si no, `403`.
+- `categoria` se calcula a partir del `nivel`; los tramos los define P4 en `docs/ranking/`.
+- Detalle y ejemplos en [comunicacion.md §7.4 y §7.5](docs/entregas/01-diseno/comunicacion.md#74-partidos--ranking-lambda--calcular-elo).
 - No usa RabbitMQ, porque Partidos la invoca de forma síncrona. Hay que justificarlo en la entrega (sección 12).
 
 ### 6.5 Flujos principales

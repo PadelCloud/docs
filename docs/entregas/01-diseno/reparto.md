@@ -61,8 +61,9 @@
 
 | | |
 |---|---|
-| **API** | CRUD `/partidos` (resultado con `PUT`) · CRUD `/torneos` · `GET /ranking` (Lambda) |
-| **Modelos** | `Partido`, `Torneo`, `JugadorMV` · tabla propia del ranking en la Lambda |
+| **API** | CRUD `/partidos` (resultado con `PUT`) · CRUD `/torneos` · `GET /ranking` general y por club (Lambda) |
+| **Modelos** | `Partido`, `Torneo`, `JugadorMV` · en la Lambda: `jugadores`, `participaciones`, `partidosProcesados` |
+| **Categorías** | Define los tramos de `categoria` por `nivel` en `docs/ranking/` (los usan torneos y ranking) |
 | **Publica** | `partido.jugado`, `elo.actualizado` |
 | **Consume** | `jugador.*` (mantiene `JugadorMV`), `reserva.cancelada` (aplaza partidos) |
 | **Llama a** | Reservas (`POST`/`DELETE`, circuit breaker) · Ranking (`POST /elo`) |
