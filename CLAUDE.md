@@ -107,6 +107,12 @@ Reglas de arquitectura:
 
 Códigos de estado comunes: `400` validación · `401` sin token o token inválido · `403` sin permiso o fuera del plan del club · `404` no existe · `409` conflicto.
 
+Las **avanzadas** usan las letras de la lista del enunciado: (a) frontend con rutas · (b) materialized view · (c) caché · (d) API externa / S3 · (e) rate limit · (f) JWT · (g) circuit breaker / bulkhead · (h) serverless · (i) throttling / feature toggles para rendimiento · (j) métricas con panel. Las de cada servicio son **propuestas para llegar a 6 con margen**; cada pareja decide cuáles integra finalmente y lo deja en `docs/<servicio>/`.
+
+- (a) solo cuenta si las rutas están en la parte del frontend que ha hecho esa pareja.
+- (j) exige un **panel de Grafana propio** de cada pareja, no solo exponer `/metrics`.
+- (d) exige una API "distinta de las de otros grupos": SendGrid y OpenWeather son muy usadas, así que no conviene depender solo de ellas para llegar a 6.
+
 ### P1 · Jugadores
 
 Perfiles de jugador, nivel/ELO y emisión del JWT.
@@ -126,7 +132,7 @@ Perfiles de jugador, nivel/ELO y emisión del JWT.
 - **Publica**: `jugador.creado`, `jugador.actualizado`, `jugador.eliminado`.
 - **Consume**: `reserva.cancelada` → email a los jugadores (SendGrid); `elo.actualizado` → actualiza el ELO del perfil; `club.creado` / `club.eliminado` → asigna o quita el `clubId` al administrador.
 - **Gateway**: throttling según el plan del club para peticiones de `admin_club` (cuota de API del plan); límite fijo para jugadores.
-- **Avanzadas**: (a) rutas en el frontend · (d) SendGrid · (e) rate limit hacia SendGrid · (f) emite y valida JWT · (i) throttling en `/auth/login` · (j) métricas.
+- **Avanzadas** (propuesta, 7): (a) rutas en el frontend · (d) SendGrid · (e) rate limit hacia SendGrid · (f) emite y valida JWT · (g) circuit breaker hacia SendGrid · (i) throttling en `/auth/login` · (j) métricas. Con (g) se llega a 6 aunque (d) no cuente.
 
 ### P2 · Clubes/Pistas
 
@@ -143,13 +149,16 @@ Clubes, ubicación, horarios, fotos y pistas. Es la fuente de datos que replica 
 | POST | `/api/v1/clubes/{id}/pistas` | 201 · 400 · 403 · 404 |
 | PUT | `/api/v1/clubes/{id}/pistas/{pistaId}` | 200 · 400 · 404 |
 | DELETE | `/api/v1/clubes/{id}/pistas/{pistaId}` | 204 · 404 |
+| GET | `/api/v1/clubes/{id}/suscripcion` | 200 `{ plan, addOns }` · 403 · 404 |
+| PUT | `/api/v1/clubes/{id}/suscripcion` | 200 · 400 · 403 · 404 (cambia plan y add-ons en SPACE) |
 
 **Modelos**: `Club` (`nombre`, `direccion`, `geo {lat,lng}`, `horario: Franja[]`, `fotos: url[]`, `adminId`) · `Pista` (`clubId`, `nombre`, `tipo: cristal | muro`, `exterior: Boolean`, `precioHora`).
 
 - **Publica**: `club.creado`, `club.eliminado`, `pista.creada`, `pista.actualizada`, `pista.eliminada`.
 - **Externo**: S3 (fotos con URL prefirmada) y Google Maps Geocoding (dirección → coordenadas al guardar un club).
 - **SPACE**: crea el contrato del club en SPACE al darlo de alta (plan Básico por defecto) y lo elimina al borrarlo. Aplica los límites de pistas y fotos y el destacado en `?cerca=` según el plan.
-- **Avanzadas**: (a) rutas · (c) caché del geocoding y del listado · (d) S3 + Maps · (e) rate limit hacia Google Maps · (f) JWT + rol admin · (j) métricas.
+- **Suscripción**: `/clubes/{id}/suscripcion` es el flujo con el que el club contrata o cambia de plan y add-ons (requisito "suscripción del usuario a un plan" de la aplicación básica). Solo el `admin_club` de ese club. Va con su pantalla en el panel del club.
+- **Avanzadas** (propuesta, 7): (a) rutas · (c) caché del geocoding y del listado · (d) S3 + Maps · (e) rate limit hacia Google Maps · (f) JWT + rol admin · (g) circuit breaker hacia Google Maps · (j) métricas.
 
 ### P3 · Reservas
 
@@ -160,16 +169,18 @@ Reservas con límites del plan y cancelación automática por lluvia.
 | GET | `/api/v1/reservas?jugador=&fecha=` | 200 |
 | GET | `/api/v1/reservas/{id}` | 200 · 404 |
 | POST | `/api/v1/reservas` | 201 · 400 · 403 límite del plan del club · 409 pista ocupada |
-| PUT | `/api/v1/reservas/{id}` | 200 · 400 · 404 · 409 |
-| DELETE | `/api/v1/reservas/{id}` | 204 · 404 |
+| PUT | `/api/v1/reservas/{id}` | 200 · 400 · 404 · 409 (cancelar = PUT con `estado: cancelada`) |
+| DELETE | `/api/v1/reservas/{id}` | 204 · 404 (borra de verdad: un GET posterior da 404) |
+
+**Semántica REST** (una incorrecta limita la nota a 4): **cancelar no es borrar**. El usuario cancela con `PUT` y la reserva sigue existiendo con `estado: cancelada`; `DELETE` elimina el recurso y lo usa, por ejemplo, la saga de torneos para compensar.
 
 **Modelos**: `Reserva` (`pistaId`, `jugadorId`, `jugadores: id[]`, `inicio`, `fin`, `estado: confirmada | cancelada | cancelada_lluvia`, `precio`) · `PistaMV` (`pistaId`, `clubId`, `exterior`, `precioHora`, `geo`, `actualizadoEn`).
 
-- **Consume**: `pista.*` → mantiene `PistaMV`.
-- **Publica**: `reserva.creada`, `reserva.cancelada` (`motivo: lluvia | usuario | torneo_rechazado`).
+- **Consume**: `pista.*` → mantiene `PistaMV`; `pista.eliminada` → cancela las reservas futuras de esa pista.
+- **Publica**: `reserva.creada`, `reserva.cancelada` (`motivo: lluvia | usuario | eliminada | pista_eliminada`; `eliminada` cuando llega por `DELETE`).
 - **SPACE**: comprueba el límite de reservas al mes y la antelación máxima según el plan **del club de la pista** (`PistaMV.clubId`).
 - **Job de lluvia** (`node-cron`, cada hora): busca reservas en pistas exteriores de clubes con la funcionalidad de lluvia en su plan (Pro o Premium) en las próximas 24 h, consulta OpenWeather y, si la probabilidad de lluvia es ≥ 70 %, cancela la reserva y publica `reserva.cancelada`. Si OpenWeather no responde, el circuit breaker se abre y **no se cancela nada**.
-- **Avanzadas**: (a) rutas · (b) vista materializada de pistas · (d) OpenWeather · (e) rate limit · (f) JWT · (g) circuit breaker hacia OpenWeather y Pistas · (j) métricas.
+- **Avanzadas** (propuesta, 7): (a) rutas · (b) vista materializada de pistas · (d) OpenWeather · (e) rate limit · (f) JWT · (g) circuit breaker hacia OpenWeather y Pistas · (j) métricas. Aunque (d) no cuente, quedan 6.
 
 ### P4 · Partidos/Torneos + Ranking
 
@@ -185,20 +196,52 @@ Partidos abiertos por nivel, resultados, torneos y ranking ELO.
 | GET / POST / PUT / DELETE | `/api/v1/torneos[/{id}]` | 200/201/204 · 400 · 403 · 404 |
 | GET | `/api/v1/ranking?ciudad=&categoria=&club=` | 200 (servido por la Lambda; `club=` solo para clubes Premium) |
 
-**Modelos**: `Partido` (`torneoId?`, `reservaId`, `clubId`, `jugadores: id[4]`, `nivelObjetivo`, `estado: abierto | completo | jugado | aplazado`, `resultado: Set[]`) · `Torneo` (`clubId`, `nombre`, `categoria`, `fechaInicio`, `fechaFin`, `inscritos: Pareja[]`, `estado: pendiente | confirmado | rechazado`) · `JugadorMV` (`jugadorId`, `nivel`, `elo`).
+**Modelos**: `Partido` (`torneoId?`, `reservaId`, `clubId`, `jugadores: id[4]`, `nivelObjetivo`, `estado: abierto | completo | jugado | aplazado`, `resultado: Set[]`) · `Torneo` (`clubId`, `nombre`, `categoria`, `fechaInicio`, `fechaFin`, `inscritos: Pareja[]`, `estado: pendiente | confirmado | rechazado`) · `JugadorMV` (`jugadorId`, `nombre`, `nivel`, `elo`, `ciudad`).
 
 - **Consume**: `jugador.*` y `elo.actualizado` → `JugadorMV`; `reserva.cancelada` → partido `aplazado`.
 - **Llama a**: `POST /api/v1/reservas` en Reservas (con circuit breaker); Ranking (Lambda) al registrar un resultado.
 - **Publica**: `partido.jugado`, `elo.actualizado` (con los ELO que devuelve Ranking).
 - **SPACE**: según el plan del club organizador, limita los torneos al mes, activa el matchmaking por nivel en partidos abiertos y el ranking propio del club. El `clubId` del partido sale de la reserva que devuelve Reservas.
 - **Saga "crear torneo"** (deshacer transacciones distribuidas): torneo en estado `pendiente` → se reserva una pista para cada partido → si falla alguna reserva, se borran (`DELETE`) las ya creadas y el torneo pasa a `rechazado`.
-- **Avanzadas**: (a) rutas · (b) vista materializada de jugadores · (f) JWT · (g) circuit breaker hacia Reservas · (h) Ranking serverless · (i) feature toggle: matchmaking solo en clubes Pro/Premium · (j) métricas.
+- **Avanzadas** (propuesta, 7): (a) rutas · (b) vista materializada de jugadores · (f) JWT · (g) circuit breaker hacia Reservas · (h) Ranking serverless · (i) feature toggle **de rendimiento**: desactivar matchmaking y recálculo del ranking cuando haya mucha carga o la Lambda responda lento (el toggle por plan es de SPACE y no basta para (i)) · (j) métricas.
+- Partidos y Ranking se evalúan **juntos** como trabajo de P4.
 
 ---
 
-## 6. Contrato de eventos
+## 6. Comunicación entre servicios
 
-Exchange `padelcloud.events` (tipo `topic`). La routing key es el `type` del evento. Cada consumidor tiene su propia cola.
+> Propuesta de contrato común. Cualquier cambio se acuerda con las parejas afectadas y se actualiza aquí (sección 16).
+
+Dos mecanismos:
+
+- **REST síncrono** cuando el que llama necesita la respuesta para seguir (crear una reserva, calcular el ELO).
+- **Eventos asíncronos** (RabbitMQ) para avisar de que algo ha pasado y mantener las vistas materializadas.
+
+Nadie lee la base de datos de otro servicio (sección 4).
+
+### 6.1 Llamadas síncronas
+
+| Origen → destino | Operación | Cuándo | Si falla |
+|---|---|---|---|
+| Frontend → Gateway → servicio | Todas las rutas `/api/v1/*` | Cada petición de usuario | Gateway responde `502`/`503` |
+| Partidos → Reservas | `POST /api/v1/reservas` | Crear un partido o cada partido de un torneo | Circuit breaker abierto → `503` al cliente |
+| Partidos → Reservas | `DELETE /api/v1/reservas/{id}` | Compensación de la saga de torneo | Reintento; si no, se registra para revisión manual |
+| Partidos → Ranking (Lambda) | `POST /elo` (6.4) | Al registrar un resultado | Circuit breaker; el partido queda `jugado` con ELO pendiente y un job reintenta |
+| Reservas → Clubes | `GET /api/v1/clubes/{clubId}/pistas/{pistaId}` | **Solo** si la pista aún no está en `PistaMV` (arranque o evento perdido); guarda el resultado en la MV | Circuit breaker abierto → `503` |
+| Gateway, Clubes, Reservas, Partidos → SPACE | Evaluar funcionalidad o límite del club | Antes de cada operación sujeta al plan | Lo decide cada servicio y lo documenta (recomendado: denegar con `503`, no regalar el plan) |
+| Clubes → SPACE | Crear / actualizar / eliminar contrato | Alta, cambio de suscripción y baja del club | `503`; el club no se da de alta sin contrato |
+
+Reglas:
+
+- Las llamadas entre servicios van **directas por la red interna** (URL en variables de entorno, p. ej. `RESERVAS_URL`), no pasan por el gateway.
+- **Se reenvía el JWT del usuario** (`Authorization: Bearer ...`) para que el servicio destino aplique sus permisos.
+- La Lambda se protege con una cabecera secreta (`x-api-key`) en variables de entorno.
+- Todas las llamadas salen de `src/clients/` con timeout y circuit breaker (`opossum`).
+- `POST /api/v1/reservas` recibe `clubId` y `pistaId` en el cuerpo, para que Reservas pueda pedir la pista a Clubes si no está en la MV.
+
+### 6.2 Eventos
+
+Exchange `padelcloud.events` (tipo `topic`). La routing key es el `type` del evento. Cada servicio consumidor tiene **una cola propia** (`<servicio>.events`) enlazada a las routing keys que le interesan.
 
 ```json
 {
@@ -211,17 +254,85 @@ Exchange `padelcloud.events` (tipo `topic`). La routing key es el `type` del eve
 }
 ```
 
-| Evento | Productor | Consumidores | `data` |
+| Evento | Productor | Consumidores → efecto | `data` |
 |---|---|---|---|
-| `jugador.creado/actualizado/eliminado` | Jugadores | Partidos | `jugadorId, nombre, nivel, elo` |
-| `club.creado/eliminado` | Clubes/Pistas | Jugadores | `clubId, adminId, nombre` |
-| `pista.creada/actualizada/eliminada` | Clubes/Pistas | Reservas | `pistaId, clubId, nombre, exterior, precioHora, geo` |
+| `jugador.creado/actualizado/eliminado` | Jugadores | Partidos → `JugadorMV` | `jugadorId, nombre, nivel, elo, ciudad` |
+| `club.creado/eliminado` | Clubes | Jugadores → asigna o quita `clubId` al admin | `clubId, adminId, nombre` |
+| `pista.creada/actualizada` | Clubes | Reservas → `PistaMV` | `pistaId, clubId, nombre, exterior, precioHora, geo` |
+| `pista.eliminada` | Clubes | Reservas → borra de `PistaMV` y **cancela sus reservas futuras** (`motivo: pista_eliminada`) | `pistaId, clubId` |
 | `reserva.creada` | Reservas | (opcional) Partidos | `reservaId, pistaId, clubId, jugadores, inicio, fin` |
-| `reserva.cancelada` | Reservas | Partidos, Jugadores | `reservaId, pistaId, clubId, jugadores, inicio, motivo` |
-| `partido.jugado` | Partidos | (registro) | `partidoId, jugadores, resultado` |
-| `elo.actualizado` | Partidos | Jugadores | `[{ jugadorId, elo }]` |
+| `reserva.cancelada` | Reservas | Partidos → partido `aplazado` · Jugadores → email | `reservaId, pistaId, clubId, jugadores, inicio, motivo` |
+| `partido.jugado` | Partidos | (registro) | `partidoId, clubId, jugadores, resultado` |
+| `elo.actualizado` | Partidos | Jugadores → ELO del perfil | `[{ jugadorId, elo }]` |
 
-Los consumidores deben ser **idempotentes**: si llega dos veces el mismo `id`, se procesa solo una vez.
+- `motivo` de `reserva.cancelada`: `lluvia | usuario | eliminada | pista_eliminada`.
+- Al **borrar un club**, Clubes publica `pista.eliminada` por cada pista y después `club.eliminado`, así la cascada llega a Reservas.
+- Partidos **ignora** `reserva.cancelada` de reservas que pertenecen a un torneo `rechazado`, porque las ha borrado él mismo en la saga.
+
+Reglas de mensajería:
+
+- **Idempotencia**: cada consumidor guarda los `id` procesados (colección `processed_events` con TTL). Si llega un `id` repetido, hace `ack` sin procesarlo.
+- **Errores**: `ack` solo tras procesar. Si falla, `nack` con hasta 3 reintentos y luego la dead-letter queue `padelcloud.dlq`.
+- **Publicación**: después de guardar en la base de datos. Si el broker no responde, se reintenta y se registra en el log. No se revierte la operación del usuario.
+- **Versionado**: un cambio incompatible en `data` sube `version`; los consumidores ignoran versiones que no conocen.
+
+### 6.3 Clave pública del JWT
+
+- Jugadores firma con la clave **privada** (RS256), que solo existe en su entorno.
+- La clave **pública** se reparte como variable de entorno `JWT_PUBLIC_KEY` a gateway y servicios (secretos del CI/despliegue y `.env` en local).
+- Sin llamadas en tiempo de ejecución, así ningún servicio depende de que Jugadores esté levantado para validar tokens.
+- Para probar en local, P1 publica pronto un par de claves de **desarrollo** y un script que genera tokens de prueba (`jugador` y `admin_club`).
+
+### 6.4 Ranking (Lambda)
+
+- **Persistencia propia**: tabla del ranking en DynamoDB (o colección en Atlas; lo decide P4), con `jugadorId, nombre, ciudad, categoria, clubId, elo, partidosJugados`.
+- `POST /elo` (lo llama Partidos):
+  - Entrada: `{ partidoId, clubId, categoria, parejas: [[{ jugadorId, elo, ciudad }, …], […]], ganadora: 0|1 }`.
+  - Calcula los nuevos ELO, actualiza su tabla y devuelve `[{ jugadorId, elo }]`.
+  - Es idempotente por `partidoId`.
+- `GET /ranking?ciudad=&categoria=&club=`: lee su tabla. El gateway enruta `/api/v1/ranking` a la Function URL.
+- No usa RabbitMQ, porque Partidos la invoca de forma síncrona. Hay que justificarlo en la entrega (sección 12).
+
+### 6.5 Flujos principales
+
+**Crear reserva**
+
+1. Frontend → Gateway (JWT, throttling) → `POST /reservas { clubId, pistaId, inicio, fin, jugadores }`.
+2. Reservas lee `PistaMV`; si no está, `GET` a Clubes.
+3. SPACE comprueba el límite de reservas al mes y la antelación del club.
+4. Si hay solape devuelve `409`; si no, guarda.
+5. Publica `reserva.creada` y responde `201`.
+
+**Cancelación por lluvia** (cada hora)
+
+1. El cron busca reservas confirmadas en pistas exteriores en las próximas 24 h.
+2. Filtra por clubes con la funcionalidad de lluvia (SPACE).
+3. Consulta OpenWeather por ubicación, con rate limit, caché y circuit breaker.
+4. Si la probabilidad de lluvia es ≥ 70 %, pasa la reserva a `cancelada_lluvia` y publica `reserva.cancelada { motivo: lluvia }`.
+5. Jugadores envía el email y Partidos aplaza el partido.
+
+**Crear torneo (saga)**
+
+1. `POST /torneos` guarda el torneo `pendiente`.
+2. SPACE comprueba los torneos al mes del club.
+3. Partidos hace un `POST /reservas` por cada partido.
+   - Si todas van bien: torneo `confirmado`.
+   - Si falla alguna: `DELETE` de las ya creadas y torneo `rechazado`.
+4. Responde `201` con el estado final.
+
+**Registrar resultado**
+
+1. `PUT /partidos/{id}` con el resultado deja el partido `jugado`.
+2. Partidos hace `POST /elo` a la Lambda.
+3. Publica `partido.jugado` y `elo.actualizado`.
+4. Jugadores actualiza el perfil y Partidos su `JugadorMV`.
+
+**Alta de club**
+
+1. `POST /clubes` → geocoding de la dirección → guarda.
+2. Crea el contrato Básico en SPACE.
+3. Publica `club.creado`.
+4. Jugadores asigna el `clubId` al admin; aparece en su JWT en el **siguiente login**.
 
 ---
 
@@ -390,7 +501,13 @@ Ejemplos: `reservas/feat/job-lluvia`, `jugadores/fix/login-401`, `infra/feat/gra
 | 9 | 30 tests de componente · análisis de la suscripción óptima de las APIs · 5 avanzadas por microservicio · 3 avanzadas de aplicación |
 | 10 | 6 avanzadas por microservicio · 4 avanzadas de aplicación |
 
-**Avanzadas de aplicación previstas**: add-ons ✅ · límites de uso ✅ · API Gateway con throttling y autenticación ✅ · despliegue continuo ✅ · de margen: tests de integración en CI, cola de mensajes, saga.
+**Avanzadas de aplicación previstas** (7 para 4 necesarias): add-ons (P2) · límites de uso (todas) · API Gateway con throttling y autenticación (P1) · despliegue continuo (P1) · tests de integración en CI (P1) · cola de mensajes (P3, validada) · saga (P4).
+
+- **Cola de mensajes**: el enunciado pide justificar si no la usan todos los servicios. Ranking (Lambda) no la usa porque Partidos lo invoca de forma síncrona al registrar un resultado; hay que justificarlo en la documentación.
+
+**Requisitos del nivel 5 que pueden tumbar a todos** aunque haya avanzadas de sobra: semántica REST correcta (si no, nota máxima 4), **desplegado y accesible en la nube** y GitHub Flow.
+
+**Contribución individual**: cada persona necesita commits propios **de código** en su servicio y horas registradas; los commits de documentación hechos entre todos no cuentan como aportación de código. Las tareas de infraestructura cuentan para la matrícula de honor.
 
 ## 13. Documento de entrega por pareja (`docs/<servicio>/ENTREGA.md` o wiki)
 
@@ -416,9 +533,15 @@ Ejemplos: `reservas/feat/job-lluvia`, `jugadores/fix/login-401`, `infra/feat/gra
 ## 15. Pendiente de confirmar con el profesor
 
 - [x] Uso de comunicación asíncrona (RabbitMQ). ✅ Validado.
-- [ ] Que Ranking en Lambda cuente como microservicio serverless adicional de P4.
-- [ ] Si el mínimo de 30 tests es por microservicio.
-- [ ] Plataforma de despliegue.
+- [x] Que Ranking en Lambda cuente como microservicio serverless adicional de P4. ✅ Es la avanzada (h) de la lista del enunciado.
+- [ ] Si el mínimo de 30 tests es por microservicio o por pareja (P4 tiene Partidos + Ranking).
+- [ ] Si la rama `dev` permanente es aceptable como **GitHub Flow** (requisito del nivel 5). Si no, se quita `dev` y los PR van directos a `main`.
+- [ ] Si SendGrid y OpenWeather cuentan para (d) "API externa distinta de las de otros grupos".
+- [ ] Si hay nota mínima en las pruebas o en el proyecto para hacer media.
+
+## 15.b Pendiente de decidir entre todos
+
+- [ ] **Plataforma de despliegue** (requisito del nivel 5 para todas las parejas; bloquea el CD de P1). Decidir esta semana.
 
 ---
 
