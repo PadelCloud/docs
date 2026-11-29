@@ -10,7 +10,9 @@
 
 **PadelCloud** es una aplicación cloud-native basada en microservicios para reservar pistas de pádel, organizar partidos por nivel y gestionar torneos.
 
-**Funcionalidad diferencial:** si va a llover en una pista exterior, la reserva se cancela automáticamente, se libera la pista y se avisa por email a los jugadores.
+**Funcionalidad diferencial:** si va a llover en una pista exterior, la reserva se cancela automáticamente, se libera la pista y se avisa por email a los jugadores (en clubes con plan Pro o Premium).
+
+**Modelo de negocio:** los jugadores usan la app gratis; **los clubes pagan una suscripción** por estar en ella (sección 7).
 
 - Equipo: 8 personas, 4 parejas. Cada pareja es dueña de **un microservicio** (más una pieza de infraestructura común).
 - **No puede haber código de un microservicio hecho por personas de otra pareja.**
@@ -23,12 +25,22 @@
 
 | Pareja | Microservicio | Recurso principal | Externo | Infraestructura común |
 |---|---|---|---|---|
-| P1 | **Jugadores** | `/api/v1/jugadores` + `/api/v1/auth` | SendGrid | API Gateway |
-| P2 | **Clubes/Pistas** | `/api/v1/clubes` (+ pistas anidadas) | AWS S3 + Google Maps Geocoding | Integración SPACE + especificación del pricing |
+| P1 | **Jugadores** | `/api/v1/jugadores` + `/api/v1/auth` | SendGrid | API Gateway + CI/CD (workflows comunes, compose global y despliegue) |
+| P2 | **Clubes/Pistas** | `/api/v1/clubes` (+ pistas anidadas) | AWS S3 + Google Maps Geocoding | Plataforma de pricing: especificación en Sphere, SPACE operativo, contratos de los clubes, documentación y mock (sección 7) |
 | P3 | **Reservas** | `/api/v1/reservas` | OpenWeather | Broker de mensajes (RabbitMQ) |
-| P4 | **Partidos/Torneos** + **Ranking** (serverless) | `/api/v1/partidos`, `/api/v1/torneos`, `/api/v1/ranking` | AWS Lambda | CI/CD + Prometheus/Grafana |
+| P4 | **Partidos/Torneos** + **Ranking** (serverless) | `/api/v1/partidos`, `/api/v1/torneos`, `/api/v1/ranking` | AWS Lambda | Prometheus/Grafana |
 
 Integrantes de cada pareja: _por completar_.
+
+**Trabajo común**:
+
+| Tarea | Quién |
+|---|---|
+| Parte común del frontend (router, layout, login, cliente HTTP con el token) | Entre todos |
+| Guía de estilo del frontend (colores, tipografía, componentes base) en `docs/frontend/` | Se define entre todos y **todas las pantallas la siguen** para que la app tenga un aspecto uniforme |
+| Pantallas de cada servicio (`frontend/src/features/<servicio>/`) | La pareja dueña del servicio |
+| Ficha técnica de la API externa (nivel 5) y análisis de la suscripción óptima (nivel 9) | Cada pareja la de su API, en `docs/<servicio>/APIS-EXTERNAS.md` |
+| Vídeo de demostración y presentación de 30 min | Entre todos |
 
 ---
 
@@ -38,11 +50,11 @@ Integrantes de cada pareja: _por completar_.
 |---|---|---|
 | Backend | **Node.js LTS + Express** (JavaScript) | El enunciado exige tests de componente en JavaScript con Jest |
 | Persistencia | **MongoDB** (Atlas en la nube, contenedor en local) + **Mongoose** | NoSQL obligatorio y validación antes de guardar |
-| Auth | **JWT RS256**: lo emite Jugadores y **cada servicio lo valida** con la clave pública | Para que la característica JWT cuente a todas las parejas |
+| Auth | **JWT RS256**: lo emite Jugadores y **cada servicio lo valida** con la clave pública. Claims: `sub` (jugadorId), `rol` y, si es `admin_club`, `clubId` | Para que la característica JWT cuente a todas las parejas |
 | Frontend | **React + Vite + React Router**, un único frontend común | Cada pareja programa su parte con rutas propias |
 | Gateway | Servicio Node propio (`http-proxy-middleware` + validación JWT + throttling por plan) | Es código evaluable de P1 |
-| Mensajería | **RabbitMQ** con exchange `topic` | ⚠️ Pendiente de validar con el profesor (nota 1 del enunciado) |
-| Pricing | **SPACE** + especificación en **Sphere** | Obligatorio para la aplicación básica |
+| Mensajería | **RabbitMQ** con exchange `topic` | ✅ Validado con el profesor (nota 1 del enunciado) |
+| Pricing | **SPACE** + especificación en **Sphere**; el cliente con contrato es el **club** | Obligatorio para la aplicación básica |
 | Serverless | **AWS Lambda** (Function URL) para Ranking | Microservicio adicional de P4 |
 | Contenedores | Docker, un `Dockerfile` por servicio y `docker-compose` para el entorno completo | Obligatorio |
 | Repositorio | **Monorepo** único con una carpeta por pieza; ramas `main` + `dev` (sección 11) | Integración continua real entre servicios y propiedad por carpetas con CODEOWNERS |
@@ -93,7 +105,7 @@ Reglas de arquitectura:
 
 ## 5. Microservicios
 
-Códigos de estado comunes: `400` validación · `401` sin token o token inválido · `403` sin permiso o fuera del plan · `404` no existe · `409` conflicto.
+Códigos de estado comunes: `400` validación · `401` sin token o token inválido · `403` sin permiso o fuera del plan del club · `404` no existe · `409` conflicto.
 
 ### P1 · Jugadores
 
@@ -108,10 +120,12 @@ Perfiles de jugador, nivel/ELO y emisión del JWT.
 | PUT | `/api/v1/jugadores/{id}` | 200 · 400 · 403 · 404 |
 | DELETE | `/api/v1/jugadores/{id}` | 204 · 403 · 404 |
 
-**Modelo `Jugador`**: `nombre`, `email` (único), `passwordHash`, `nivel` (1.0–7.0), `elo`, `posicion` (`drive | reves | indiferente`), `ciudad`, `disponibilidad: Franja[]`, `rol` (`jugador | admin_club`).
+**Modelo `Jugador`**: `nombre`, `email` (único), `passwordHash`, `nivel` (1.0–7.0), `elo`, `posicion` (`drive | reves | indiferente`), `ciudad`, `disponibilidad: Franja[]`, `rol` (`jugador | admin_club`), `clubId?` (solo `admin_club`).
 
+- Los jugadores no tienen plan. El `clubId` del administrador va en el JWT para que los servicios y el gateway sepan qué plan aplicar.
 - **Publica**: `jugador.creado`, `jugador.actualizado`, `jugador.eliminado`.
-- **Consume**: `reserva.cancelada` → email a los jugadores (SendGrid); `elo.actualizado` → actualiza el ELO del perfil.
+- **Consume**: `reserva.cancelada` → email a los jugadores (SendGrid); `elo.actualizado` → actualiza el ELO del perfil; `club.creado` / `club.eliminado` → asigna o quita el `clubId` al administrador.
+- **Gateway**: throttling según el plan del club para peticiones de `admin_club` (cuota de API del plan); límite fijo para jugadores.
 - **Avanzadas**: (a) rutas en el frontend · (d) SendGrid · (e) rate limit hacia SendGrid · (f) emite y valida JWT · (i) throttling en `/auth/login` · (j) métricas.
 
 ### P2 · Clubes/Pistas
@@ -132,8 +146,9 @@ Clubes, ubicación, horarios, fotos y pistas. Es la fuente de datos que replica 
 
 **Modelos**: `Club` (`nombre`, `direccion`, `geo {lat,lng}`, `horario: Franja[]`, `fotos: url[]`, `adminId`) · `Pista` (`clubId`, `nombre`, `tipo: cristal | muro`, `exterior: Boolean`, `precioHora`).
 
-- **Publica**: `pista.creada`, `pista.actualizada`, `pista.eliminada`.
+- **Publica**: `club.creado`, `club.eliminado`, `pista.creada`, `pista.actualizada`, `pista.eliminada`.
 - **Externo**: S3 (fotos con URL prefirmada) y Google Maps Geocoding (dirección → coordenadas al guardar un club).
+- **SPACE**: crea el contrato del club en SPACE al darlo de alta (plan Básico por defecto) y lo elimina al borrarlo. Aplica los límites de pistas y fotos y el destacado en `?cerca=` según el plan.
 - **Avanzadas**: (a) rutas · (c) caché del geocoding y del listado · (d) S3 + Maps · (e) rate limit hacia Google Maps · (f) JWT + rol admin · (j) métricas.
 
 ### P3 · Reservas
@@ -144,7 +159,7 @@ Reservas con límites del plan y cancelación automática por lluvia.
 |---|---|---|
 | GET | `/api/v1/reservas?jugador=&fecha=` | 200 |
 | GET | `/api/v1/reservas/{id}` | 200 · 404 |
-| POST | `/api/v1/reservas` | 201 · 400 · 403 límite del plan · 409 pista ocupada |
+| POST | `/api/v1/reservas` | 201 · 400 · 403 límite del plan del club · 409 pista ocupada |
 | PUT | `/api/v1/reservas/{id}` | 200 · 400 · 404 · 409 |
 | DELETE | `/api/v1/reservas/{id}` | 204 · 404 |
 
@@ -152,8 +167,8 @@ Reservas con límites del plan y cancelación automática por lluvia.
 
 - **Consume**: `pista.*` → mantiene `PistaMV`.
 - **Publica**: `reserva.creada`, `reserva.cancelada` (`motivo: lluvia | usuario | torneo_rechazado`).
-- **SPACE**: comprueba el límite de reservas por semana y la antelación máxima según el plan del usuario.
-- **Job de lluvia** (`node-cron`, cada hora): busca reservas en pistas exteriores en las próximas 24 h, consulta OpenWeather y, si la probabilidad de lluvia es ≥ 70 %, cancela la reserva y publica `reserva.cancelada`. Si OpenWeather no responde, el circuit breaker se abre y **no se cancela nada**.
+- **SPACE**: comprueba el límite de reservas al mes y la antelación máxima según el plan **del club de la pista** (`PistaMV.clubId`).
+- **Job de lluvia** (`node-cron`, cada hora): busca reservas en pistas exteriores de clubes con la funcionalidad de lluvia en su plan (Pro o Premium) en las próximas 24 h, consulta OpenWeather y, si la probabilidad de lluvia es ≥ 70 %, cancela la reserva y publica `reserva.cancelada`. Si OpenWeather no responde, el circuit breaker se abre y **no se cancela nada**.
 - **Avanzadas**: (a) rutas · (b) vista materializada de pistas · (d) OpenWeather · (e) rate limit · (f) JWT · (g) circuit breaker hacia OpenWeather y Pistas · (j) métricas.
 
 ### P4 · Partidos/Torneos + Ranking
@@ -168,15 +183,16 @@ Partidos abiertos por nivel, resultados, torneos y ranking ELO.
 | PUT | `/api/v1/partidos/{id}` | 200 · 400 · 404 (incluye resultado) |
 | DELETE | `/api/v1/partidos/{id}` | 204 · 404 |
 | GET / POST / PUT / DELETE | `/api/v1/torneos[/{id}]` | 200/201/204 · 400 · 403 · 404 |
-| GET | `/api/v1/ranking?ciudad=&categoria=` | 200 (servido por la Lambda) |
+| GET | `/api/v1/ranking?ciudad=&categoria=&club=` | 200 (servido por la Lambda; `club=` solo para clubes Premium) |
 
-**Modelos**: `Partido` (`torneoId?`, `reservaId`, `jugadores: id[4]`, `nivelObjetivo`, `estado: abierto | completo | jugado | aplazado`, `resultado: Set[]`) · `Torneo` (`nombre`, `categoria`, `fechaInicio`, `fechaFin`, `inscritos: Pareja[]`, `estado: pendiente | confirmado | rechazado`) · `JugadorMV` (`jugadorId`, `nivel`, `elo`).
+**Modelos**: `Partido` (`torneoId?`, `reservaId`, `clubId`, `jugadores: id[4]`, `nivelObjetivo`, `estado: abierto | completo | jugado | aplazado`, `resultado: Set[]`) · `Torneo` (`clubId`, `nombre`, `categoria`, `fechaInicio`, `fechaFin`, `inscritos: Pareja[]`, `estado: pendiente | confirmado | rechazado`) · `JugadorMV` (`jugadorId`, `nivel`, `elo`).
 
 - **Consume**: `jugador.*` y `elo.actualizado` → `JugadorMV`; `reserva.cancelada` → partido `aplazado`.
 - **Llama a**: `POST /api/v1/reservas` en Reservas (con circuit breaker); Ranking (Lambda) al registrar un resultado.
 - **Publica**: `partido.jugado`, `elo.actualizado` (con los ELO que devuelve Ranking).
+- **SPACE**: según el plan del club organizador, limita los torneos al mes, activa el matchmaking por nivel en partidos abiertos y el ranking propio del club. El `clubId` del partido sale de la reserva que devuelve Reservas.
 - **Saga "crear torneo"** (deshacer transacciones distribuidas): torneo en estado `pendiente` → se reserva una pista para cada partido → si falla alguna reserva, se borran (`DELETE`) las ya creadas y el torneo pasa a `rechazado`.
-- **Avanzadas**: (a) rutas · (b) vista materializada de jugadores · (f) JWT · (g) circuit breaker hacia Reservas · (h) Ranking serverless · (i) feature toggle: matchmaking solo en Premium · (j) métricas.
+- **Avanzadas**: (a) rutas · (b) vista materializada de jugadores · (f) JWT · (g) circuit breaker hacia Reservas · (h) Ranking serverless · (i) feature toggle: matchmaking solo en clubes Pro/Premium · (j) métricas.
 
 ---
 
@@ -198,9 +214,10 @@ Exchange `padelcloud.events` (tipo `topic`). La routing key es el `type` del eve
 | Evento | Productor | Consumidores | `data` |
 |---|---|---|---|
 | `jugador.creado/actualizado/eliminado` | Jugadores | Partidos | `jugadorId, nombre, nivel, elo` |
+| `club.creado/eliminado` | Clubes/Pistas | Jugadores | `clubId, adminId, nombre` |
 | `pista.creada/actualizada/eliminada` | Clubes/Pistas | Reservas | `pistaId, clubId, nombre, exterior, precioHora, geo` |
-| `reserva.creada` | Reservas | (opcional) Partidos | `reservaId, pistaId, jugadores, inicio, fin` |
-| `reserva.cancelada` | Reservas | Partidos, Jugadores | `reservaId, pistaId, jugadores, inicio, motivo` |
+| `reserva.creada` | Reservas | (opcional) Partidos | `reservaId, pistaId, clubId, jugadores, inicio, fin` |
+| `reserva.cancelada` | Reservas | Partidos, Jugadores | `reservaId, pistaId, clubId, jugadores, inicio, motivo` |
 | `partido.jugado` | Partidos | (registro) | `partidoId, jugadores, resultado` |
 | `elo.actualizado` | Partidos | Jugadores | `[{ jugadorId, elo }]` |
 
@@ -210,26 +227,37 @@ Los consumidores deben ser **idempotentes**: si llega dos veces el mismo `id`, s
 
 ## 7. Pricing (SPACE)
 
-Tres planes para jugadores. Los clubes son un rol de administración, sin plan propio.
+**Los clientes de pago son los clubes.** Los jugadores usan la app gratis; lo que pueden hacer en un club depende del plan de ese club. En SPACE, cada contrato corresponde a un club (`clubId`). Precios y cifras son orientativos (propuesta).
 
-| | Free | Pro | Premium |
-|---|---|---|---|
-| Precio orientativo | 0 €/mes | 4,99 €/mes | 9,99 €/mes |
-| Reservas por semana | 2 (límite) | Ilimitadas | Ilimitadas |
-| Antelación de reserva | 2 días | 7 días | 14 días |
-| Torneos | No | Inscripción | Inscripción + torneos privados |
-| Matchmaking por nivel | No | No | Sí |
-| Aviso y cancelación por lluvia | No | Sí | Sí |
-| Peticiones a la API (extrafuncional) | Bajo | Medio | Alto |
-| Soporte (extrafuncional) | Comunidad | 48 h | 24 h |
+| | Básico | Pro | Premium | Lo aplica |
+|---|---|---|---|---|
+| Precio orientativo | 0 €/mes | 29 €/mes | 59 €/mes | — |
+| Pistas publicadas | 2 | 8 | Ilimitadas | P2 |
+| Fotos del club | 3 | 10 | 30 | P2 |
+| Destacado en «clubes cerca» | No | No | Sí | P2 |
+| Reservas online al mes | 100 | 1.000 | Ilimitadas | P3 |
+| Antelación máxima que puede ofrecer | 3 días | 7 días | 14 días | P3 |
+| Cancelación automática por lluvia + aviso a los jugadores | No | Sí | Sí | P3 (+ email de P1) |
+| Torneos al mes | No | 2 | Ilimitados | P4 |
+| Partidos abiertos con matchmaking por nivel | No | Sí | Sí | P4 |
+| Ranking propio del club | No | No | Sí | P4 (Lambda) |
+| Peticiones a la API (extrafuncional) | Bajo | Medio | Alto | P1 (gateway) |
+| Soporte (extrafuncional) | Email | 48 h | 24 h | — |
 
-**Add-ons**: «Pack 5 reservas extra» (para Free) y «Reserva anticipada +7 días».
+**Add-ons**: «Pack +2 pistas» (Básico y Pro) y «Pack +500 reservas al mes».
 
-Quién hace cada parte:
+### Quién hace cada parte
 
-- **Diseño y customer agreement**: entre todos, con P2 como responsable.
-- **Especificación en Sphere e integración con SPACE** (middleware común y toggles en el frontend): P2.
-- **Aplicar el plan en cada servicio**: P1 throttling en el gateway, P3 límites de reservas y antelación, P4 matchmaking y torneos.
+SPACE tiene dos partes: **definir y gestionar el pricing** (una pareja, una vez, para todos) y **aplicar el plan** (cada servicio, en el punto donde ocurre la operación). Es el mismo esquema que el JWT: P1 lo emite y cada servicio lo valida.
+
+| Parte | Quién | Qué incluye |
+|---|---|---|
+| Diseño y customer agreement | Entre todos, P2 responsable | Planes, add-ons y condiciones |
+| Plataforma de pricing | **P2** | Especificación en Sphere · SPACE operativo · crear/eliminar el contrato de cada club · documento en `infra/pricing/` con la URL de SPACE, cómo se pasa la API key, los **nombres exactos** de funcionalidades y límites y ejemplos de peticiones · mock o datos de prueba para el resto |
+| Aplicar el plan | **Cada pareja en su servicio** | Su propio cliente `src/clients/space.js` y sus comprobaciones, con tests que mockean SPACE: P1 throttling en el gateway · P2 pistas, fotos y destacado · P3 reservas al mes, antelación y lluvia · P4 torneos, matchmaking y ranking del club |
+| Toggles en el frontend | Parte común del frontend (entre todos) | Mostrar u ocultar funciones según el plan del club |
+
+**No hay middleware común de SPACE**: sería código de P2 dentro de los servicios de otras parejas (prohibido por el enunciado), dejaría a cada pareja sin código propio que enlazar en su `ENTREGA.md` y acoplaría los servicios entre sí. Lo que se comparte es el **contrato** (nombres y formato), igual que con los eventos de la sección 6.
 
 ---
 
@@ -243,6 +271,7 @@ docs/
   <servicio>/         # jugadores, clubes, reservas, partidos, ranking, gateway, frontend, infra
     README.md         # propuesta → decisiones → desarrollo final (lo decide la pareja dueña)
     ENTREGA.md        # documento obligatorio de la pareja (P4: en docs/partidos/)
+    APIS-EXTERNAS.md  # ficha técnica + análisis de la suscripción óptima de su API externa
 services/
   jugadores/          # P1
   clubes/             # P2
@@ -252,15 +281,15 @@ services/
 gateway/              # P1
 frontend/
   src/features/<servicio>/   # rutas y vistas de cada pareja (dueña: la pareja del servicio)
-  src/ (resto)               # shell común: router, layout, cliente HTTP (dueño: por asignar)
+  src/ (resto)               # parte común: router, layout, login, cliente HTTP (entre todos; sigue la guía de docs/frontend/)
 infra/
-  docker-compose.yml  # entorno completo (P4; cada pareja añade su servicio por PR)
+  docker-compose.yml  # entorno completo (P1; cada pareja añade su servicio por PR)
   rabbitmq/           # P3
   monitoring/         # Prometheus + Grafana (P4)
   pricing/            # especificación SPACE/Sphere (P2)
 .github/
   CODEOWNERS
-  workflows/          # <servicio>.yml por pieza (dueña: su pareja) + integration.yml y deploy.yml (P4)
+  workflows/          # <servicio>.yml por pieza (dueña: su pareja) + integration.yml y deploy.yml (P1)
 ```
 
 - Cada servicio es **independiente**: su propio `package.json`, `package-lock.json`, `Dockerfile` y `.env.example`. Sin npm workspaces ni paquetes compartidos.
@@ -347,8 +376,8 @@ Ejemplos: `reservas/feat/job-lluvia`, `jugadores/fix/login-401`, `infra/feat/gra
 
 - `.github/workflows/<servicio>.yml` se dispara solo si cambia su carpeta (`on.push.paths` / `on.pull_request.paths: ['services/<servicio>/**']`): `npm ci` → lint → tests → build de la imagen Docker.
 - Push de imágenes a GHCR: tag `dev` al fusionar en `dev`; tag `latest` + versión al fusionar en `main`.
-- `integration.yml` (P4): en PRs hacia `dev` y `main`, levanta `infra/docker-compose.yml` y ejecuta los tests de integración entre servicios.
-- `deploy.yml` (P4): despliegue continuo desde `main` al entorno en la nube. Opcional si da tiempo: desplegar `dev` en un entorno de staging.
+- `integration.yml` (P1): en PRs hacia `dev` y `main`, levanta `infra/docker-compose.yml` y ejecuta los tests de integración entre servicios.
+- `deploy.yml` (P1): despliegue continuo desde `main` al entorno en la nube. Opcional si da tiempo: desplegar `dev` en un entorno de staging.
 
 ---
 
@@ -386,7 +415,7 @@ Ejemplos: `reservas/feat/job-lluvia`, `jugadores/fix/login-401`, `infra/feat/gra
 
 ## 15. Pendiente de confirmar con el profesor
 
-- [ ] Uso de comunicación asíncrona (RabbitMQ).
+- [x] Uso de comunicación asíncrona (RabbitMQ). ✅ Validado.
 - [ ] Que Ranking en Lambda cuente como microservicio serverless adicional de P4.
 - [ ] Si el mínimo de 30 tests es por microservicio.
 - [ ] Plataforma de despliegue.
@@ -397,10 +426,11 @@ Ejemplos: `reservas/feat/job-lluvia`, `jugadores/fix/login-401`, `infra/feat/gra
 
 - Antes de trabajar en un servicio, **lee `docs/<servicio>/`**: sus decisiones prevalecen sobre la propuesta de este documento. Si una decisión nueva cambia la propuesta, apúntala allí.
 - Antes de tocar nada, **pregunta (si no está claro) de qué pareja/servicio es la tarea** y trabaja **solo en las carpetas de esa pareja** (sección 8). No modifiques código de otras carpetas aunque el monorepo lo permita; si hace falta otro servicio, crea un mock o un cliente según los contratos de las secciones 5 y 6.
-- Los ficheros compartidos (`infra/docker-compose.yml`, shell del frontend, workflows de P4) solo se tocan para añadir lo propio del servicio, y en un PR aparte que revisará su dueño.
+- Los ficheros compartidos (`infra/docker-compose.yml`, shell del frontend, workflows comunes de P1) solo se tocan para añadir lo propio del servicio, y en un PR aparte que revisará su dueño.
 - Crea las ramas desde `dev` con el formato `<servicio>/feat/<desc>` y los commits con el scope del servicio (secciones 9 y 11). Nunca hagas push directo a `dev` ni a `main`.
 - Sigue la estructura de la sección 8 y las convenciones de la sección 9.
 - Cada endpoint nuevo va acompañado de: validación, tests positivos y negativos, actualización de `openapi.yaml` y métricas.
 - Las llamadas a otros servicios o APIs externas van siempre en `src/clients/`, con circuit breaker o rate limit según corresponda.
+- Las comprobaciones de plan usan el cliente de SPACE **propio del servicio** y los nombres de funcionalidades y límites documentados por P2 en `infra/pricing/`. El plan siempre es el **del club** implicado, nunca del jugador.
 - Antes de dar algo por terminado: `npm test` en verde y `docker build` correcto, ejecutados desde la carpeta del servicio.
 - Si un cambio afecta al contrato de eventos o de la API, avisa: hay que coordinarlo con la pareja que lo consume.
