@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>PadelCloud · mockup</title>
+  <meta name="description" content="Mockup visual de PadelCloud (sin backend). Datos ficticios." />
+  <meta name="theme-color" content="#1c44c4" />
+  <link rel="icon" type="image/png" href="assets/logo-mark.png" />
+  <link rel="stylesheet" href="vendor/fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <a href="#/inicio" class="brand" data-brand>
+        <span class="brand-mark" data-logo="light">LOGO</span>
+        <span>Padel<b>Cloud</b></span>
+      </a>
+      <nav class="nav" id="nav"></nav>
+      <div class="me" id="me"></div>
+      <svg class="sidebar-lines" viewBox="0 0 300 340" fill="none" aria-hidden="true">
+        <rect x="40" y="20" width="220" height="440" stroke="#fff" stroke-opacity=".28" stroke-width="2" />
+        <line x1="40" y1="240" x2="260" y2="240" stroke="#fff" stroke-opacity=".5" stroke-width="3" />
+        <line x1="40" y1="87" x2="260" y2="87" stroke="#fff" stroke-opacity=".22" stroke-width="2" />
+        <line x1="150" y1="87" x2="150" y2="393" stroke="#fff" stroke-opacity=".22" stroke-width="2" />
+        <line x1="40" y1="393" x2="260" y2="393" stroke="#fff" stroke-opacity=".22" stroke-width="2" />
+      </svg>
+    </aside>
+
+    <header class="mtop">
+      <a href="#/inicio" class="brand" data-brand>
+        <span class="brand-mark" data-logo>LOGO</span>
+        <span>Padel<b>Cloud</b></span>
+      </a>
+      <a href="#/perfil" id="mtop-me" aria-label="Tu perfil"></a>
+    </header>
+
+    <main class="main" id="main">
+      <div class="view" id="view"></div>
+    </main>
+
+    <nav class="tabbar" id="tabbar" aria-label="Navegación"></nav>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title"></aside>
+  <div class="toaster" id="toaster" aria-live="polite"></div>
+
+  <div class="demo" id="demo">
+    <div class="demo-panel" id="demo-panel" role="dialog" aria-label="Controles del mockup">
+      <div>
+        <h4>Ver la app como</h4>
+        <div class="seg dark" data-seg="role">
+          <span class="thumb"></span>
+          <button type="button" data-val="jugador">Jugador</button>
+          <button type="button" data-val="admin">Admin de club</button>
+        </div>
+      </div>
+      <div>
+        <h4>Plan del Club Pádel Guadalquivir</h4>
+        <div class="seg dark" data-seg="plan">
+          <span class="thumb"></span>
+          <button type="button" data-val="basico">Básico</button>
+          <button type="button" data-val="pro">Pro</button>
+          <button type="button" data-val="premium">Premium</button>
+        </div>
+        <p style="margin-top:8px">Cambia lo que ven jugador y admin: lluvia, antelación, torneos, matchmaking, ranking del club…</p>
+      </div>
+      <div class="row">
+        <span>Mostrar pareja y ruta de cada bloque</span>
+        <button type="button" class="switch" role="switch" aria-checked="false" data-action="owners" aria-label="Mostrar parejas"></button>
+      </div>
+      <a href="#/login">Volver al login</a>
+    </div>
+    <button type="button" class="demo-btn" data-action="demo" aria-expanded="false" aria-controls="demo-panel">
+      <span class="pulse"></span> Mockup
+    </button>
+  </div>
+
+  <script src="vendor/lucide.min.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

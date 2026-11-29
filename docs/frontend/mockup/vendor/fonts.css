@@ -1,0 +1,9 @@
+/* Archivo (SIL Open Font License, ver LICENSE-archivo-OFL.txt). Subconjunto latino, variable en peso y anchura. */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url(archivo-latin.woff2) format('woff2');
+}
