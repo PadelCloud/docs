@@ -540,7 +540,7 @@ sequenceDiagram
   participant OW as OpenWeather
   participant MQ as RabbitMQ
   participant JUG as Jugadores
-  participant PAR as Partidos
+  participant PTD as Partidos
   CRON->>RES: reservas confirmadas en pistas exteriores, próximas 24 h
   RES->>SP: ¿cancelacionLluvia en el plan del club?
   RES->>OW: previsión por ubicación (rate limit, caché, circuit breaker)
@@ -550,7 +550,7 @@ sequenceDiagram
     RES->>RES: estado = cancelada_lluvia
     RES->>MQ: reserva.cancelada { motivo: lluvia }
     MQ->>JUG: email a los jugadores (SendGrid)
-    MQ->>PAR: partido aplazado
+    MQ->>PTD: partido aplazado
   end
 ```
 
@@ -559,25 +559,25 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant FE as Frontend
-  participant PAR as Partidos
+  participant PTD as Partidos
   participant SP as SPACE
   participant RES as Reservas
-  FE->>PAR: POST /api/v1/torneos (admin_club)
-  PAR->>SP: torneos · torneosMes del club
-  PAR->>PAR: guarda el torneo pendiente
+  FE->>PTD: POST /api/v1/torneos (admin_club)
+  PTD->>SP: torneos · torneosMes del club
+  PTD->>PTD: guarda el torneo pendiente
   loop por cada partido del torneo
-    PAR->>RES: POST /api/v1/reservas
+    PTD->>RES: POST /api/v1/reservas
   end
   alt todas las reservas correctas
-    PAR->>PAR: torneo confirmado
-    PAR->>SP: registra el consumo de torneosMes
+    PTD->>PTD: torneo confirmado
+    PTD->>SP: registra el consumo de torneosMes
   else falla alguna
     loop por cada reserva ya creada
-      PAR->>RES: DELETE /api/v1/reservas/{id}
+      PTD->>RES: DELETE /api/v1/reservas/{id}
     end
-    PAR->>PAR: torneo rechazado
+    PTD->>PTD: torneo rechazado
   end
-  PAR-->>FE: 201 + Location (con el estado final)
+  PTD-->>FE: 201 + Location (con el estado final)
 ```
 
 ### Registrar resultado
@@ -585,21 +585,21 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant FE as Frontend
-  participant PAR as Partidos
+  participant PTD as Partidos
   participant RK as Ranking (Lambda)
   participant MQ as RabbitMQ
   participant JUG as Jugadores
-  FE->>PAR: PUT /api/v1/partidos/{id} con resultado
-  PAR->>PAR: estado = jugado
-  PAR->>RK: POST /elo
+  FE->>PTD: PUT /api/v1/partidos/{id} con resultado
+  PTD->>PTD: estado = jugado
+  PTD->>RK: POST /elo
   alt Lambda no responde
-    PAR->>PAR: ELO pendiente; un job reintenta
+    PTD->>PTD: ELO pendiente, un job reintenta
   else correcto
-    PAR->>PAR: actualiza JugadorMV
-    PAR->>MQ: partido.jugado + elo.actualizado
+    PTD->>PTD: actualiza JugadorMV
+    PTD->>MQ: partido.jugado + elo.actualizado
     MQ->>JUG: actualiza el ELO del perfil
   end
-  PAR-->>FE: 200
+  PTD-->>FE: 200
 ```
 
 ### Alta de club
