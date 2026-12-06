@@ -42,7 +42,7 @@ Los tokens están al principio de `styles.css`. Si el equipo da por buena esta d
 
 ## Versión en un solo HTML
 
-`python build.py` genera `docs/entregas/01-diseno/mockup-padelcloud.html` (unos 800 KB) con todo dentro: CSS, fuente, iconos, datos, JS y logos. Se abre con doble clic y **funciona sin internet**. Hay que volver a ejecutarlo tras cada cambio.
+`python build.py` genera `entregas/01-diseno/mockup-padelcloud.html` (unos 800 KB) con todo dentro: CSS, fuente, iconos, datos, JS y logos. Se abre con doble clic y **funciona sin internet**. Hay que volver a ejecutarlo tras cada cambio.
 
 ## Logo y recursos
 

@@ -4,7 +4,7 @@
 
 > ⚠️ **Esto es una primera propuesta de proyecto, no el diseño cerrado.** Cada pareja decide la definición concreta de su microservicio y la documenta en `docs/<servicio>/` (propuesta, decisiones tomadas y desarrollo final). **Para un servicio concreto, lo que diga su carpeta `docs/<servicio>/` prevalece sobre este documento.** Lo que afecte a otras parejas (contratos de API y eventos de las secciones 5 y 6, pricing, estructura común) se acuerda entre todos y se actualiza aquí.
 
-> ✅ **Definitivo:** el pricing, el customer agreement, la comunicación entre microservicios (formatos de respuesta y errores, autenticación, llamadas, eventos) y el reparto están cerrados en [`docs/entregas/01-diseno/`](docs/entregas/01-diseno/). **En esos temas, ese documento manda sobre este.**
+> ✅ **Definitivo:** el pricing, el customer agreement, la comunicación entre microservicios (formatos de respuesta y errores, autenticación, llamadas, eventos) y el reparto están cerrados en [`entregas/01-diseno/`](entregas/01-diseno/). **En esos temas, ese documento manda sobre este.**
 
 ---
 
@@ -46,7 +46,7 @@ Integrantes:
 | Tarea | Quién |
 |---|---|
 | Parte común del frontend (router, layout, login, cliente HTTP con el token) | Entre todos |
-| Guía de estilo del frontend (colores, tipografía, componentes base) en `docs/frontend/` | Se define entre todos y **todas las pantallas la siguen** para que la app tenga un aspecto uniforme |
+| Guía de estilo del frontend (colores, tipografía, componentes base) en `frontend/` del repo `docs` | Se define entre todos y **todas las pantallas la siguen** para que la app tenga un aspecto uniforme |
 | Pantallas de cada servicio (`frontend/src/features/<servicio>/`) | La pareja dueña del servicio |
 | Ficha técnica de la API externa (nivel 5) y análisis de la suscripción óptima (nivel 9) | Cada pareja la de su API, en `docs/<servicio>/APIS-EXTERNAS.md` |
 | Vídeo de demostración y presentación de 30 min | Entre todos |
@@ -66,7 +66,7 @@ Integrantes:
 | Pricing | **SPACE** + especificación en **Sphere**; el cliente con contrato es el **club** | Obligatorio para la aplicación básica |
 | Serverless | **AWS Lambda** (Function URL) para Ranking | Microservicio adicional de P4 |
 | Contenedores | Docker, un `Dockerfile` por servicio y `docker-compose` para el entorno completo | Obligatorio |
-| Repositorio | **Monorepo** único con una carpeta por pieza; ramas `main` + `dev` (sección 11) | Integración continua real entre servicios y propiedad por carpetas con CODEOWNERS |
+| Repositorio | **Un repositorio por pareja + uno para el frontend** en la organización [PadelCloud](https://github.com/PadelCloud) (sección 8); ramas `main` + `dev` (sección 11) | Cada pareja es dueña de su repo entero; el frontend y la documentación común se comparten |
 | CI/CD | **GitHub Actions**: tests + imagen Docker por servicio (filtrado por carpeta), despliegue automático desde `main` | Obligatorio (CI) y avanzada de aplicación (CD) |
 | Observabilidad | `prom-client` en cada servicio → Prometheus → Grafana | Característica avanzada de microservicio |
 | Despliegue | _Por decidir_: VM con docker compose (AWS EC2 / Azure) o PaaS | Debe ser accesible desde la nube |
@@ -114,7 +114,7 @@ Reglas de arquitectura:
 
 ## 5. Microservicios
 
-Códigos de estado comunes: `400` validación · `401` sin token o token inválido · `403` sin permiso o fuera del plan del club · `404` no existe · `409` conflicto · `429` throttling · `503` dependencia caída. Catálogo completo de códigos `error` en [comunicacion.md §4](docs/entregas/01-diseno/comunicacion.md#4-errores).
+Códigos de estado comunes: `400` validación · `401` sin token o token inválido · `403` sin permiso o fuera del plan del club · `404` no existe · `409` conflicto · `429` throttling · `503` dependencia caída. Catálogo completo de códigos `error` en [comunicacion.md §4](entregas/01-diseno/comunicacion.md#4-errores).
 
 Las **avanzadas** usan las letras de la lista del enunciado: (a) frontend con rutas · (b) materialized view · (c) caché · (d) API externa / S3 · (e) rate limit · (f) JWT · (g) circuit breaker / bulkhead · (h) serverless · (i) throttling / feature toggles para rendimiento · (j) métricas con panel. Las de cada servicio son **propuestas para llegar a 6 con margen**; cada pareja decide cuáles integra finalmente y lo deja en `docs/<servicio>/`.
 
@@ -220,7 +220,7 @@ Partidos abiertos por nivel, resultados, torneos y ranking ELO.
 
 ## 6. Comunicación entre servicios
 
-> Resumen. El contrato **definitivo y detallado** (ejemplos de peticiones y respuestas, catálogo de errores, colas y enlaces, payloads de cada evento) está en [`docs/entregas/01-diseno/comunicacion.md`](docs/entregas/01-diseno/comunicacion.md). Cualquier cambio se acuerda con las parejas afectadas.
+> Resumen. El contrato **definitivo y detallado** (ejemplos de peticiones y respuestas, catálogo de errores, colas y enlaces, payloads de cada evento) está en [`entregas/01-diseno/comunicacion.md`](entregas/01-diseno/comunicacion.md). Cualquier cambio se acuerda con las parejas afectadas.
 
 Dos mecanismos:
 
@@ -304,7 +304,7 @@ Reglas de mensajería:
   - `GET /api/v1/ranking?ciudad=&categoria=` → **ranking general**, gratis para todos.
   - `GET /api/v1/ranking?club=` → **ranking del club**: jugadores con partidos en ese club, con sus partidos y victorias allí. Solo clubes Premium (`rankingClub`); si no, `403`.
 - `categoria` se calcula a partir del `nivel`; los tramos los define P4 en `docs/ranking/`.
-- Detalle y ejemplos en [comunicacion.md §7.4 y §7.5](docs/entregas/01-diseno/comunicacion.md#74-partidos--ranking-lambda--calcular-elo).
+- Detalle y ejemplos en [comunicacion.md §7.4 y §7.5](entregas/01-diseno/comunicacion.md#74-partidos--ranking-lambda--calcular-elo).
 - No usa RabbitMQ, porque Partidos la invoca de forma síncrona. Hay que justificarlo en la entrega (sección 12).
 
 ### 6.5 Flujos principales
@@ -352,7 +352,7 @@ Reglas de mensajería:
 
 ## 7. Pricing (SPACE)
 
-**Los clientes de pago son los clubes.** Los jugadores usan la app gratis; lo que pueden hacer en un club depende del plan de ese club. En SPACE, cada contrato corresponde a un club (`clubId`). **Definitivo**; los nombres exactos en SPACE, los cambios de plan y el customer agreement están en [`docs/entregas/01-diseno/`](docs/entregas/01-diseno/pricing.md).
+**Los clientes de pago son los clubes.** Los jugadores usan la app gratis; lo que pueden hacer en un club depende del plan de ese club. En SPACE, cada contrato corresponde a un club (`clubId`). **Definitivo**; los nombres exactos en SPACE, los cambios de plan y el customer agreement están en [`entregas/01-diseno/`](entregas/01-diseno/pricing.md).
 
 | | Básico | Pro | Premium | Lo aplica |
 |---|---|---|---|---|
@@ -378,7 +378,7 @@ SPACE tiene dos partes: **definir y gestionar el pricing** (una pareja, una vez,
 | Parte | Quién | Qué incluye |
 |---|---|---|
 | Diseño y customer agreement | Entre todos, P2 responsable | Planes, add-ons y condiciones |
-| Plataforma de pricing | **P2** | Especificación en Sphere · SPACE operativo · crear/eliminar el contrato de cada club · documento en `infra/pricing/` con la URL de SPACE, cómo se pasa la API key, los **nombres exactos** de funcionalidades y límites y ejemplos de peticiones · mock o datos de prueba para el resto |
+| Plataforma de pricing | **P2** | Especificación en Sphere · SPACE operativo · crear/eliminar el contrato de cada club · documento en `pricing/` del repo `clubes` con la URL de SPACE, cómo se pasa la API key, los **nombres exactos** de funcionalidades y límites y ejemplos de peticiones · mock o datos de prueba para el resto |
 | Aplicar el plan | **Cada pareja en su servicio** | Su propio cliente `src/clients/space.js` y sus comprobaciones, con tests que mockean SPACE: P1 throttling en el gateway · P2 pistas, fotos y destacado · P3 reservas al mes, antelación y lluvia · P4 torneos, matchmaking y ranking del club |
 | Toggles en el frontend | Parte común del frontend (entre todos) | Mostrar u ocultar funciones según el plan del club |
 
@@ -386,43 +386,53 @@ SPACE tiene dos partes: **definir y gestionar el pricing** (una pareja, una vez,
 
 ---
 
-## 8. Estructura del monorepo
+## 8. Repositorios y estructura
 
-Un único repositorio. Cada carpeta tiene dueño (pareja) y se protege con `.github/CODEOWNERS`.
+Organización [PadelCloud](https://github.com/PadelCloud) en GitHub, repositorios públicos (en el plan gratuito, la protección de ramas y CODEOWNERS solo funcionan en públicos). *Decidido el 2026-12-06: sustituye al monorepo inicial (`angelmanuelferrer/padelcloud`).*
+
+| Repositorio | Dueña | Contenido |
+|---|---|---|
+| [docs](https://github.com/PadelCloud/docs) | Todos | **Documentación común**: este CLAUDE.md, `entregas/` (definitivo), guía de estilo y mockup del frontend, `infra/` |
+| [frontend](https://github.com/PadelCloud/frontend) | Todos (cada `src/features/<servicio>/` de su pareja, por CODEOWNERS) | Frontend común |
+| [jugadores](https://github.com/PadelCloud/jugadores) | P1 | Servicio Jugadores, API Gateway, `docker-compose` global, tests de integración y despliegue |
+| [clubes](https://github.com/PadelCloud/clubes) | P2 | Servicio Clubes/Pistas y plataforma de pricing (`pricing/`: Sphere, SPACE, nombres exactos) |
+| [reservas](https://github.com/PadelCloud/reservas) | P3 | Servicio Reservas y configuración de RabbitMQ |
+| [partidos](https://github.com/PadelCloud/partidos) | P4 | Servicio Partidos/Torneos, Ranking (Lambda) y Prometheus/Grafana |
+
+Estructura de cada repositorio de pareja:
 
 ```
+services/<servicio>/   # uno o varios (P1: jugadores + gateway · P4: partidos + ranking)
 docs/
-  README.md           # cómo se documentan las decisiones
-  entregas/
-    01-diseno/        # definitivo: pricing, customer agreement, comunicación y reparto
-  <servicio>/         # jugadores, clubes, reservas, partidos, ranking, gateway, frontend, infra
-    README.md         # propuesta → decisiones → desarrollo final (lo decide la pareja dueña)
-    ENTREGA.md        # documento obligatorio de la pareja (P4: en docs/partidos/)
-    APIS-EXTERNAS.md  # ficha técnica + análisis de la suscripción óptima de su API externa
-services/
-  jugadores/          # P1
-  clubes/             # P2
-  reservas/           # P3
-  partidos/           # P4
-  ranking/            # P4 (Lambda)
-gateway/              # P1
-frontend/
-  src/features/<servicio>/   # rutas y vistas de cada pareja (dueña: la pareja del servicio)
-  src/ (resto)               # parte común: router, layout, login, cliente HTTP (entre todos; sigue la guía de docs/frontend/)
-infra/
-  docker-compose.yml  # entorno completo (P1; cada pareja añade su servicio por PR)
-  rabbitmq/           # P3
-  monitoring/         # Prometheus + Grafana (P4)
-  pricing/            # especificación SPACE/Sphere (P2)
-.github/
-  CODEOWNERS
-  workflows/          # <servicio>.yml por pieza (dueña: su pareja) + integration.yml y deploy.yml (P1)
+  <servicio>/
+    README.md          # propuesta → decisiones → desarrollo final
+    ENTREGA.md         # documento obligatorio de la pareja
+    APIS-EXTERNAS.md   # ficha técnica + análisis de la suscripción óptima de su API externa
+<infra propia>/        # P1: docker-compose.yml global · P2: pricing/ · P3: rabbitmq/ · P4: monitoring/
+.github/workflows/     # CI del repo (P1 además integration.yml y deploy.yml)
 ```
 
+Repositorio `frontend`:
+
+```
+src/features/<servicio>/   # rutas y vistas de cada pareja (dueña: la pareja del servicio)
+src/ (resto)               # parte común: router, layout, login, cliente HTTP (entre todos)
+```
+
+Repositorio `docs`:
+
+```
+CLAUDE.md
+entregas/01-diseno/   # definitivo: pricing, customer agreement, comunicación y reparto
+frontend/             # guía de estilo y mockup
+infra/
+```
+
+- El `docker-compose` global (P1) usa las **imágenes publicadas en GHCR** de cada repo, no rutas a carpetas de otro repo.
 - Cada servicio es **independiente**: su propio `package.json`, `package-lock.json`, `Dockerfile` y `.env.example`. Sin npm workspaces ni paquetes compartidos.
 - **No hay código común entre servicios** (p. ej. un `packages/common` con el middleware JWT o el sobre de eventos): lo escribiría una pareja y lo usarían otras, lo que choca con la regla de la sección 1. Cada servicio implementa el contrato por su cuenta.
 
-### Estructura interna de cada servicio (`services/<servicio>/`)
+### Estructura interna de cada servicio (`services/<servicio>/` en el repo de su pareja)
 
 ```
 src/
@@ -454,7 +464,7 @@ Scripts estándar en todos los `package.json`: `npm run dev` (nodemon), `npm sta
 - Un solo fichero: `npx jest tests/component/reservas.test.js`
 - Un solo test por nombre: `npx jest -t "devuelve 409 si la pista está ocupada"`
 - Servicio aislado: `docker compose up --build` · Imagen: `docker build -t <servicio> .`
-- Entorno completo (desde la raíz): `docker compose -f infra/docker-compose.yml up --build`
+- Entorno completo: `docker compose up` con el `docker-compose.yml` global del repo `jugadores` (P1)
 
 ---
 
@@ -462,7 +472,7 @@ Scripts estándar en todos los `package.json`: `npm run dev` (nodemon), `npm sta
 
 - **Nombres**: dominio en español (`jugadores`, `reservas`, `pista`); el resto del código en inglés.
 - **REST estricto**: `POST` → 201 + cabecera `Location` · `PUT` reemplaza el recurso → 200 · `DELETE` → 204 · `GET` nunca modifica nada. Una semántica REST incorrecta limita la nota a un 4.
-- **Errores** en JSON: `{ "error": "CODIGO", "message": "texto legible", "details": [{ "field", "message" }], "requestId": "..." }`, con los códigos del catálogo de [comunicacion.md §4](docs/entregas/01-diseno/comunicacion.md#4-errores).
+- **Errores** en JSON: `{ "error": "CODIGO", "message": "texto legible", "details": [{ "field", "message" }], "requestId": "..." }`, con los códigos del catálogo de [comunicacion.md §4](entregas/01-diseno/comunicacion.md#4-errores).
 - **Trazabilidad**: cabecera `X-Request-Id` registrada en los logs y reenviada en las llamadas a otros servicios.
 - **Fechas** en ISO 8601 UTC. **IDs**: ObjectId de Mongo.
 - **Validación** en el esquema Mongoose y en la entrada del controlador.
@@ -502,9 +512,9 @@ Ejemplos: `reservas/feat/job-lluvia`, `jugadores/fix/login-401`, `infra/feat/gra
 
 ### CI/CD
 
-- `.github/workflows/<servicio>.yml` se dispara solo si cambia su carpeta (`on.push.paths` / `on.pull_request.paths: ['services/<servicio>/**']`): `npm ci` → lint → tests → build de la imagen Docker.
+- Cada repo tiene su CI en `.github/workflows/` (si tiene varias piezas, filtrado por carpeta con `paths`): `npm ci` → lint → tests → build de la imagen Docker.
 - Push de imágenes a GHCR: tag `dev` al fusionar en `dev`; tag `latest` + versión al fusionar en `main`.
-- `integration.yml` (P1): en PRs hacia `dev` y `main`, levanta `infra/docker-compose.yml` y ejecuta los tests de integración entre servicios.
+- `integration.yml` (P1): en PRs hacia `dev` y `main`, levanta el `docker-compose.yml` global con las imágenes de GHCR y ejecuta los tests de integración entre servicios.
 - `deploy.yml` (P1): despliegue continuo desde `main` al entorno en la nube. Opcional si da tiempo: desplegar `dev` en un entorno de staging.
 
 ---
@@ -565,12 +575,12 @@ Ejemplos: `reservas/feat/job-lluvia`, `jugadores/fix/login-401`, `infra/feat/gra
 ## 16. Instrucciones para Claude Code
 
 - Antes de trabajar en un servicio, **lee `docs/<servicio>/`**: sus decisiones prevalecen sobre la propuesta de este documento. Si una decisión nueva cambia la propuesta, apúntala allí.
-- Antes de tocar nada, **pregunta (si no está claro) de qué pareja/servicio es la tarea** y trabaja **solo en las carpetas de esa pareja** (sección 8). No modifiques código de otras carpetas aunque el monorepo lo permita; si hace falta otro servicio, crea un mock o un cliente según los contratos de las secciones 5 y 6.
-- Los ficheros compartidos (`infra/docker-compose.yml`, shell del frontend, workflows comunes de P1) solo se tocan para añadir lo propio del servicio, y en un PR aparte que revisará su dueño.
+- Antes de tocar nada, **pregunta (si no está claro) de qué pareja/servicio es la tarea** y trabaja **solo en el repositorio de esa pareja** (en `frontend`, solo en su `src/features/<servicio>/`; sección 8). No modifiques código de otras parejas; si hace falta otro servicio, crea un mock o un cliente según los contratos de las secciones 5 y 6.
+- Los ficheros compartidos (`docker-compose.yml` global de P1, parte común del frontend, workflows de P1) solo se tocan para añadir lo propio del servicio, y en un PR aparte que revisará su dueño.
 - Crea las ramas desde `dev` con el formato `<servicio>/feat/<desc>` y los commits con el scope del servicio (secciones 9 y 11). Nunca hagas push directo a `dev` ni a `main`.
 - Sigue la estructura de la sección 8 y las convenciones de la sección 9.
 - Cada endpoint nuevo va acompañado de: validación, tests positivos y negativos, actualización de `openapi.yaml` y métricas.
 - Las llamadas a otros servicios o APIs externas van siempre en `src/clients/`, con circuit breaker o rate limit según corresponda.
-- Las comprobaciones de plan usan el cliente de SPACE **propio del servicio** y los nombres de funcionalidades y límites documentados por P2 en `infra/pricing/`. El plan siempre es el **del club** implicado, nunca del jugador.
+- Las comprobaciones de plan usan el cliente de SPACE **propio del servicio** y los nombres de funcionalidades y límites documentados por P2 en `pricing/` del repo `clubes`. El plan siempre es el **del club** implicado, nunca del jugador.
 - Antes de dar algo por terminado: `npm test` en verde y `docker build` correcto, ejecutados desde la carpeta del servicio.
 - Si un cambio afecta al contrato de eventos o de la API, avisa: hay que coordinarlo con la pareja que lo consume.

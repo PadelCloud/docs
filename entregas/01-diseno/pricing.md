@@ -41,7 +41,7 @@
 
 ## 3. Nombres en SPACE
 
-Todos los servicios usan **exactamente** estos nombres al consultar SPACE. P2 los mantiene en `infra/pricing/` junto con la especificación de Sphere; si cambian, avisa a todas las parejas.
+Todos los servicios usan **exactamente** estos nombres al consultar SPACE. P2 los mantiene en `pricing/` del repo `clubes` junto con la especificación de Sphere; si cambian, avisa a todas las parejas.
 
 ### Funcionalidades (*features*)
 

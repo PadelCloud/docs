@@ -346,7 +346,7 @@ En el ranking de club, `partidosJugados` y `victorias` son los de ese club.
 
 ### 7.6 Servicios → SPACE
 
-El formato exacto de las peticiones lo documenta P2 en `infra/pricing/` según la API de SPACE. Todas las consultas siguen esta forma:
+El formato exacto de las peticiones lo documenta P2 en `pricing/` del repo `clubes` según la API de SPACE. Todas las consultas siguen esta forma:
 
 | Pregunta | Entrada | Respuesta que necesita el servicio |
 |---|---|---|

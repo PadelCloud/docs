@@ -38,7 +38,7 @@
 | **Consume** | — |
 | **APIs externas** | AWS S3 (fotos, URL prefirmada) · Google Maps Geocoding, con caché, rate limit y circuit breaker |
 | **Plan (SPACE)** | `maxPistas`, `maxFotos`, `destacadoCercania`; crea, cambia y elimina el contrato de cada club |
-| **Pricing** | Especificación en Sphere, SPACE operativo en el compose, nombres y ejemplos en `infra/pricing/`, mock para el resto, responsable del customer agreement |
+| **Pricing** | Especificación en Sphere, SPACE operativo en el compose, nombres y ejemplos en `pricing/` del repo `clubes`, mock para el resto, responsable del customer agreement |
 | **Frontend** | Buscador de clubes, ficha del club, panel del club (pistas, fotos, suscripción) |
 | **Avanzadas** | (a) rutas · (c) caché · (d) S3 + Maps · (e) rate limit · (f) JWT + rol admin · (g) circuit breaker · (j) métricas y panel |
 
@@ -94,9 +94,9 @@ Las fechas son el último día para tenerlo en `main`. Hasta entonces, cada pare
 | Fecha | Pareja | Entrega |
 |---|---|---|
 | **4 dic** | P1 | Par de claves RS256 **de desarrollo** y script para generar tokens de prueba (`jugador` y `admin_club`) |
-| **4 dic** | P2 | Nombres de funcionalidades y límites en `infra/pricing/` y mock de SPACE |
+| **4 dic** | P2 | Nombres de funcionalidades y límites en `pricing/` del repo `clubes` y mock de SPACE |
 | **4 dic** | P3 | RabbitMQ en el compose con el exchange, las colas y la DLQ |
-| **4 dic** | Todos | Guía de estilo del frontend (`docs/frontend/`) |
+| **4 dic** | Todos | Guía de estilo del frontend (`frontend/` del repo `docs`) |
 | **9 dic** | P1 | Gateway enrutando a todos los servicios · compose global con todos los servicios |
 | **9 dic** | P2 | Eventos `pista.*` y `club.*` publicándose · SPACE real en el compose |
 | **9 dic** | P3 | `POST` y `DELETE /reservas` funcionando (los necesita la saga de P4) |
@@ -122,13 +122,15 @@ Las fechas son el último día para tenerlo en `main`. Hasta entonces, cada pare
 
 **Sin código común entre servicios.** El cliente de SPACE, la validación del JWT, el middleware de errores y el publicador de eventos los escribe cada pareja en su servicio siguiendo el contrato. Se comparte el contrato, no el código.
 
-## 6. Propiedad de carpetas
+## 6. Propiedad de repositorios
 
-| Carpeta | Pareja |
-|---|---|
-| `services/jugadores/`, `gateway/`, `infra/docker-compose.yml`, `.github/workflows/integration.yml`, `.github/workflows/deploy.yml`, `docs/jugadores/`, `docs/gateway/` | P1 |
-| `services/clubes/`, `infra/pricing/`, `docs/clubes/` | P2 |
-| `services/reservas/`, `infra/rabbitmq/`, `docs/reservas/` | P3 |
-| `services/partidos/`, `services/ranking/`, `infra/monitoring/`, `docs/partidos/`, `docs/ranking/` | P4 |
-| `frontend/src/features/<servicio>/`, `.github/workflows/<servicio>.yml` | La pareja del servicio |
-| `frontend/src/` (resto), `docs/frontend/`, `docs/entregas/` | Entre todos |
+Un repositorio por pareja, uno para el frontend y otro para la documentación común en la organización [PadelCloud](https://github.com/PadelCloud) (cambio del 2026-12-06; antes era un monorepo).
+
+| Repositorio | Pareja | Contenido |
+|---|---|---|
+| [jugadores](https://github.com/PadelCloud/jugadores) | P1 | Servicio Jugadores, gateway, `docker-compose.yml` global, `integration.yml` y `deploy.yml`, `docs/jugadores/` y `docs/gateway/` |
+| [clubes](https://github.com/PadelCloud/clubes) | P2 | Servicio Clubes, `pricing/`, `docs/clubes/` |
+| [reservas](https://github.com/PadelCloud/reservas) | P3 | Servicio Reservas, `rabbitmq/`, `docs/reservas/` |
+| [partidos](https://github.com/PadelCloud/partidos) | P4 | Servicios Partidos y Ranking, `monitoring/`, `docs/partidos/` y `docs/ranking/` |
+| [frontend](https://github.com/PadelCloud/frontend) | Entre todos | `src/features/<servicio>/` de la pareja del servicio (CODEOWNERS); el resto de `src/` entre todos |
+| [docs](https://github.com/PadelCloud/docs) | Entre todos | CLAUDE.md, `entregas/`, guía de estilo y mockup (`frontend/`), `infra/` |

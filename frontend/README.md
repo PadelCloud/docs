@@ -2,11 +2,11 @@
 
 > **Pareja dueña:** parte común entre todos · pantallas de cada servicio, su pareja
 >
-> Esta carpeta la mantiene solo la pareja dueña. Lo que se decida aquí **prevalece** sobre la propuesta inicial de [CLAUDE.md](../../CLAUDE.md#8-estructura-del-monorepo).
+> Esta carpeta la mantiene solo la pareja dueña. Lo que se decida aquí **prevalece** sobre la propuesta inicial de [CLAUDE.md](../CLAUDE.md#8-repositorios-y-estructura).
 
 ## 1. Propuesta inicial
 
-Punto de partida: [CLAUDE.md](../../CLAUDE.md#8-estructura-del-monorepo). Resume aquí lo que se acepta tal cual y lo que se quiere cambiar.
+Punto de partida: [CLAUDE.md](../CLAUDE.md#8-repositorios-y-estructura). Resume aquí lo que se acepta tal cual y lo que se quiere cambiar.
 
 ## 2. Decisiones tomadas
 
@@ -24,7 +24,7 @@ Punto de partida: [CLAUDE.md](../../CLAUDE.md#8-estructura-del-monorepo). Resume
 
 Qué se ha implementado al final (endpoints, modelos, eventos, características avanzadas), con enlaces al código.
 
-Estado actual de la parte común: ver [frontend/README.md](../../frontend/README.md) (estructura, cómo añade cada pareja sus pantallas, modo mock y Docker).
+Estado actual de la parte común: ver [frontend/README.md](https://github.com/PadelCloud/frontend/blob/main/README.md) (estructura, cómo añade cada pareja sus pantallas, modo mock y Docker).
 
 ## 4. Cambios en contratos compartidos
 
@@ -32,7 +32,7 @@ Cambios que afectan a otras parejas (API, eventos, pricing): qué cambia, con qu
 
 ## 5. Guía de estilo
 
-Todas las pantallas la siguen para que la app tenga un aspecto uniforme. Viene del [mockup](mockup/) y está implementada en [frontend/src/styles/](../../frontend/src/styles/) y [frontend/src/components/](../../frontend/src/components/).
+Todas las pantallas la siguen para que la app tenga un aspecto uniforme. Viene del [mockup](mockup/) y está implementada en [frontend/src/styles/](https://github.com/PadelCloud/frontend/tree/main/src/styles/) y [frontend/src/components/](https://github.com/PadelCloud/frontend/tree/main/src/components/).
 
 **Idea:** el mundo de la pista. Césped azul, líneas blancas y amarillo de pelota como acento escaso.
 
